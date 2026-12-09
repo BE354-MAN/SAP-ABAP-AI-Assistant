@@ -1,246 +1,264 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Code Review Dashboard</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review Dashboard</title>
 <style>
-  :root { --navy:#1f3b5a; --bg:#f5f7fa; --card:#fff; --line:#dde3ea; --text:#222; --muted:#5b6673; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: Calibri, Arial, sans-serif; background:var(--bg); color:var(--text); }
-  header { background:var(--navy); color:#fff; padding:20px 32px; display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
-  header h1 { margin:0 0 4px; font-size:22px; }
-  header .meta { font-size:13px; opacity:.85; }
-  .loader { background:#fff; color:var(--text); border-radius:6px; padding:10px 14px; font-size:13px; }
-  .loader input { margin-left:8px; }
-  main { padding:24px 32px; max-width:1200px; margin:0 auto; }
-  .empty { background:#fff; border:1px dashed #9aa6b2; padding:40px; text-align:center; color:var(--muted); border-radius:8px; }
-  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:20px; }
-  .kpi { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; }
-  .kpi .val { font-size:26px; font-weight:bold; color:var(--navy); }
-  .kpi .lbl { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
-  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; margin-bottom:20px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; }
-  .card h2 { font-size:15px; color:var(--navy); margin:0 0 12px; }
-  .bar-row { display:flex; align-items:center; gap:10px; margin:8px 0; font-size:13px; }
-  .bar-row .name { width:70px; }
-  .bar-track { flex:1; background:#eef1f5; border-radius:4px; height:16px; overflow:hidden; }
-  .bar-fill { height:100%; }
-  .bar-row .count { width:28px; text-align:right; }
-  .donut-wrap { display:flex; gap:20px; align-items:center; flex-wrap:wrap; }
-  .donut { width:150px; height:150px; border-radius:50%; position:relative; flex-shrink:0; background:#eee; }
-  .donut::after { content:""; position:absolute; top:32px; left:32px; width:86px; height:86px; background:#fff; border-radius:50%; }
-  .legend div { font-size:13px; margin:4px 0; }
-  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
-  .filters { display:flex; gap:12px; align-items:center; margin:8px 0 12px; flex-wrap:wrap; font-size:13px; }
-  .filters select { padding:4px 6px; }
-  .finding { background:var(--card); border:1px solid var(--line); border-left:5px solid #999; border-radius:6px; margin-bottom:10px; padding:12px 14px; }
-  .finding summary { cursor:pointer; font-weight:bold; }
-  .finding .sub { display:block; font-size:12px; font-weight:normal; color:var(--muted); margin-top:4px; }
-  .finding .body { margin-top:10px; font-size:13px; line-height:1.45; }
-  .finding .body p { margin:6px 0; }
-  .finding .body b { color:var(--navy); }
-  .badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; color:#fff; margin-right:6px; font-weight:bold; }
-  .status { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; border:1px solid #9aa6b2; color:var(--muted); font-weight:normal; }
-  pre { background:#f4f4f4; border:1px solid var(--line); padding:10px; font-size:12px; white-space:pre-wrap; border-radius:4px; }
-  .section { margin-top:24px; }
-  .section h2 { color:var(--navy); font-size:17px; border-bottom:1px solid var(--line); padding-bottom:4px; }
-  .hidden { display:none !important; }
-  .count-note { font-size:12px; color:var(--muted); }
-</style>
-</head>
+:root{--navy:#071a33;--blue:#001e50;--cyan:#00b1eb;--ink:#172033;--muted:#667085}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:radial-gradient(circle at 90% 0,#d9eaff 0,#eef3f8 28%,#f7f9fc 70%);color:var(--ink)}
+header{height:86px;background:linear-gradient(120deg,var(--navy),#0b2f63);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 34px;box-shadow:0 8px 24px #091d3626}
+.brand{display:flex;align-items:center;gap:18px}
+.vw{width:50px;height:50px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font-weight:900}
+.sap{font-size:24px;font-weight:800}.sap span{background:#00a9e0;padding:3px 7px;border-radius:5px;margin-right:5px}
+.live{display:flex;align-items:center;gap:8px;background:#ffffff17;border:1px solid #ffffff26;padding:8px 12px;border-radius:999px;font-size:13px}
+.pulse{width:9px;height:9px;border-radius:50%;background:#4ade80;animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px #4ade8000}}
+main{max-width:1440px;margin:auto;padding:28px}
+.title-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:20px}
+.title-row h1{margin:0;font-size:29px}.title-row p{margin:5px 0 0;color:var(--muted)}
+.actions{display:flex;gap:10px}
+.btn{border:0;border-radius:8px;padding:11px 15px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px}
+.btn-primary{background:var(--cyan);color:#04243a}.btn-word{background:var(--blue);color:#fff}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px #001e5030}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.kpi,.panel{background:#fff;border:1px solid #e4eaf2;border-radius:12px;box-shadow:0 5px 18px #1d3e6410}
+.kpi{padding:18px;animation:rise .55s ease both}
+.kpi:nth-child(2){animation-delay:.08s}.kpi:nth-child(3){animation-delay:.16s}.kpi:nth-child(4){animation-delay:.24s}.kpi:nth-child(5){animation-delay:.32s}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.kpi-label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.7px}
+.kpi-value{font-size:30px;font-weight:800;margin-top:7px}.kpi-note{font-size:12px;color:var(--muted);margin-top:3px}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin-top:16px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:16px}
+.panel{padding:18px}.panel h2{margin:0 0 16px;font-size:16px}
+.chart{height:220px;display:flex;align-items:flex-end;justify-content:space-around;border-bottom:1px solid #dfe6ef}
+.bar-wrap{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px}
+.bar{width:54px;border-radius:8px 8px 2px 2px;animation:grow .8s ease both;transform-origin:bottom;min-height:2px}
+@keyframes grow{from{transform:scaleY(0)}}
+.bar.critical{background:linear-gradient(#991b1b,#7f1d1d)}.bar.high{background:linear-gradient(#ef4444,#dc2626)}
+.bar.medium{background:linear-gradient(#fbbf24,#f59e0b)}.bar.low{background:linear-gradient(#4ade80,#21a366)}
+.bar-label{font-size:12px;color:var(--muted)}
+.donut-row{display:flex;align-items:center;gap:24px}
+.donut{width:150px;height:150px;border-radius:50%;background:#eee;display:grid;place-items:center;flex-shrink:0}
+.donut span{width:92px;height:92px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:28px;font-weight:800}
+.legend{display:grid;gap:10px;font-size:13px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+select,.toolbar button{border:1px solid #d6dee9;border-radius:7px;padding:8px;background:#fff;font-size:13px;cursor:pointer}
+.finding{border:1px solid #edf0f4;border-radius:10px;margin:8px 0;overflow:hidden}
+.finding[open]{box-shadow:0 6px 18px #1d3e6414}.finding.hide{display:none}
+summary{display:grid;grid-template-columns:86px 1fr auto 20px;gap:12px;align-items:center;padding:12px 14px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}summary:hover{background:#f7f9fc}
+.ftitle{font-size:14px}.ftitle small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.chev{color:var(--muted);transition:transform .2s}.finding[open] .chev{transform:rotate(180deg)}
+.sev{border-radius:999px;padding:5px 9px;text-align:center;font-size:11px;font-weight:800;text-transform:uppercase}
+.sev-critical{background:#fde2e2;color:#7f1d1d}.sev-high{background:#fee2e2;color:#b91c1c}.sev-medium{background:#fff7df;color:#a15c00}.sev-low{background:#dcfce7;color:#166534}
+.status{font-size:11px;border:1px solid #dbe2ec;border-radius:999px;padding:5px 8px;color:#536177}
+.fbody{padding:4px 16px 16px;border-top:1px solid #edf0f4;animation:rise .3s ease both}
+.fbody p{font-size:13px;color:#344054;line-height:1.5}
+.code-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:10px 0 6px}
+.code-label.fix{color:#15803d}
+pre.code{margin:0;background:#0d1b2e;color:#dbe7f5;border-radius:8px;padding:12px 14px;font:12.5px/1.6 Consolas,"Courier New",monospace;overflow-x:auto;border-left:4px solid #ef4444;white-space:pre}
+pre.fix-code{border-left-color:#21a366;background:#0f2a1d}
+.ln{display:inline-block;width:34px;color:#5b7290;user-select:none}
+.list{font-size:13px;color:#344054;line-height:1.6;margin:0;padding-left:20px}
+.report-card{margin-top:16px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(100deg,#081f40,#123c76);color:#fff;border-radius:12px;padding:18px 20px}
+.report-card h2{margin:0 0 4px}.report-card p{margin:0;color:#bfd0e8;font-size:13px}
+.report-card .btn-word{background:#fff;color:var(--blue)}
+footer{text-align:center;color:#8290a3;font-size:11px;padding:20px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.grid,.grid3{grid-template-columns:1fr}.title-row{flex-direction:column;align-items:flex-start;gap:14px}.live{display:none}summary{grid-template-columns:70px 1fr 20px}summary .status{display:none}}
+</style></head>
 <body>
 <header>
-  <div>
-    <h1 id="title">Code Review Dashboard</h1>
-    <div class="meta" id="meta">No report loaded</div>
-  </div>
-  <div class="loader">Load review data (JSON): <input type="file" id="fileInput" accept=".json,application/json"></div>
+  <div class="brand"><div class="vw">VW</div><div><div style="font-size:12px;opacity:.75">SAP ABAP AI Assistant</div><div class="sap"><span>SAP</span> Code Review</div></div></div>
+  <div class="live"><i class="pulse"></i><b>LIVE</b><span id="clock"></span></div>
 </header>
 
 <main>
-  <div id="empty" class="empty">
-    Choose a <b>review_data.json</b> file to show the dashboard for that report.
-    This one template works for every report.
+  <div class="title-row">
+    <div><h1 id="title"></h1><p id="subtitle"></p></div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="location.reload()">&#8635; Refresh</button>
+      <a class="btn btn-word" href="review_report.docx" download>&#8595; Download Word Report</a>
+    </div>
   </div>
 
-  <div id="content" class="hidden">
-    <section class="kpis" id="kpis"></section>
+  <section class="kpis" id="kpis"></section>
 
-    <div class="grid2">
-      <div class="card"><h2>Findings by severity</h2><div id="sevBars"></div></div>
-      <div class="card">
-        <h2>Findings by category</h2>
-        <div class="donut-wrap">
-          <div class="donut" id="donut"></div>
-          <div class="legend" id="donutLegend"></div>
-        </div>
-      </div>
-    </div>
+  <div class="grid">
+    <section class="panel"><h2>Findings by severity</h2><div class="chart" id="bars"></div></section>
+    <section class="panel"><h2>Finding mix</h2>
+      <div class="donut-row"><div class="donut" id="donut"><span id="donutTotal"></span></div><div class="legend" id="legend"></div></div>
+    </section>
+  </div>
 
-    <div class="section">
-      <h2>Findings</h2>
+  <section class="panel" style="margin-top:16px">
+    <div class="toolbar">
+      <h2 style="margin:0">Review findings <small style="font-weight:400;color:var(--muted)">&middot; click a finding to see the code</small></h2>
       <div class="filters">
-        <label>Severity <select id="fSev"></select></label>
-        <label>Status <select id="fStatus"></select></label>
-        <span class="count-note" id="findingCount"></span>
+        <select id="sev" onchange="filterFindings()"></select>
+        <select id="status" onchange="filterFindings()"></select>
+        <button onclick="toggleAll(true)">Expand all</button>
+        <button onclick="toggleAll(false)">Collapse all</button>
       </div>
-      <div id="findings"></div>
     </div>
+    <div id="findings"></div>
+  </section>
 
-    <div class="section"><h2>Overall assessment</h2><div id="overall"></div></div>
-    <div class="section"><h2>Corrected code</h2><div id="corrected"></div></div>
-    <div class="section"><h2>Optimization recommendations</h2><div id="optimization"></div></div>
-    <div class="section"><h2>Suggested test cases</h2><div id="tests"></div></div>
-    <div class="section"><h2>Final verdict</h2><div id="verdict"></div></div>
+  <div class="grid3">
+    <section class="panel"><h2>Corrected code</h2><div id="corrected"></div></section>
+    <section class="panel"><h2>Optimization recommendations</h2><ol class="list" id="optimization"></ol></section>
+    <section class="panel"><h2>Suggested test cases</h2><ol class="list" id="tests"></ol></section>
   </div>
+
+  <section class="report-card">
+    <div><h2>Word Review Report</h2><p>Download the full findings, recommendations and test cases.</p></div>
+    <a class="btn btn-word" href="review_report.docx" download>&#8595; Download .DOCX</a>
+  </section>
 </main>
+<footer>VW &middot; SAP ABAP AI Assistant</footer>
 
 <!-- Review data is embedded here by build_review_outputs.py -->
-<script id="review-data" type="application/json">{"report": {"name": "ZSCENARI0_FORM", "source": "zscenari0_form.asprog", "date": "2026-12-09", "objectType": "ABAP report (selection screen and SmartForm call)"}, "score": 5, "overall": {"assessment": "The selection-screen logic is clear and the code is short. Both SmartForm calls have empty error handlers, the dynamic call interface is not verified, and hidden selection values are still passed to the form.", "qualityLevel": "Needs Improvement", "highestPriority": "F1, the error check after SSF_FUNCTION_MODULE_NAME cannot catch errors."}, "verdict": {"summary": "Main concerns: the two empty error handlers, the unverified SmartForm interface, and hidden selection values still passed to the form. Context still needed: the SmartForm ZSCENARIO_MAINAK definition and the required authorization objects."}, "findings": [{"id": "F1", "title": "Error check after SSF_FUNCTION_MODULE_NAME cannot trigger", "severity": "High", "category": "Error Handling", "status": "Confirmed", "location": "CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME' block; EXCEPTIONS lines commented out; empty IF sy-subrc <> 0 block", "evidence": "* EXCEPTIONS / * NO_FORM = 1 ... / IF sy-subrc <> 0. / * Implement suitable error handling here / ENDIF.", "problem": "The EXCEPTIONS clause is commented out and the IF block contains only a comment.", "why": "Without EXCEPTIONS, a missing form or function module raises a runtime error (short dump) and the IF block is never reached. If the lookup did fail, the program would still call CALL FUNCTION fname with an empty or unknown name.", "solution": "Enable the EXCEPTIONS clause and, in the IF block, show a message and leave the program."}, {"id": "F2", "title": "Error check after CALL FUNCTION fname is empty", "severity": "High", "category": "Error Handling", "status": "Confirmed", "location": "CALL FUNCTION fname block; EXCEPTIONS lines commented out; empty IF sy-subrc <> 0 block", "evidence": "* EXCEPTIONS / * FORMATTING_ERROR = 1 / * INTERNAL_ERROR = 2 / * SEND_ERROR = 3 / * USER_CANCELED = 4 / * OTHERS = 5 / IF sy-subrc <> 0. / * Implement suitable error handling here", "problem": "Same pattern as F1: no exceptions declared and an empty error handler. FORMATTING_ERROR, INTERNAL_ERROR, SEND_ERROR and USER_CANCELED are not handled.", "why": "A failed or cancelled print run can end in a short dump or an incomplete output with no message to the user.", "solution": "Enable the EXCEPTIONS clause and give each exception a clear message."}, {"id": "F3", "title": "Dynamic SmartForm call with interface not verified in the code", "severity": "High", "category": "Reliability", "status": "Potential risk", "location": "CALL FUNCTION fname, TABLES k_mblnr = p_mblnr and k_lifnr = p_lifnr", "evidence": "CALL FUNCTION fname / TABLES / k_mblnr = p_mblnr / k_lifnr = p_lifnr", "problem": "The names and types of the generated function module's TABLES parameters are not in the supplied code. The call assumes they exist and accept the select-option tables.", "why": "A name or type mismatch causes a runtime error or wrong data. This cannot be confirmed from this file alone.", "solution": "Check the interface of the function module returned for ZSCENARIO_MAINAK in SE37. Confirm the TABLES parameter names and types match the select-option tables."}, {"id": "F4", "title": "Hidden selection-screen values are still passed to the form", "severity": "Medium", "category": "Reliability", "status": "Confirmed", "location": "AT SELECTION-SCREEN OUTPUT (screen-active = '0' for groups D1 and D2); CALL FUNCTION fname TABLES k_mblnr = p_mblnr, k_lifnr = p_lifnr", "evidence": "IF r1 = 'X' AND screen-group1 = 'D2'. / screen-active = '0'. / TABLES k_mblnr = p_mblnr k_lifnr = p_lifnr", "problem": "The output logic hides the inactive select-option but does not clear its values. Both tables are passed to the form on every run.", "why": "A user who entered values in a hidden field can get output filtered by criteria that are no longer visible on screen.", "solution": "Before the call, clear the inactive select-option based on R1 or R2."}, {"id": "F5", "title": "Unrestricted selection and no authorization check in the program", "severity": "Medium", "category": "Security", "status": "Potential risk", "location": "SELECT-OPTIONS P_MBLNR FOR MSEG-MBLNR and P_LIFNR FOR LFA1-LIFNR; no AUTHORITY-CHECK in the report", "evidence": "SELECT-OPTIONS: P_MBLNR FOR MSEG-MBLNR MODIF ID D1. / SELECT-OPTIONS: P_LIFNR FOR LFA1-LIFNR MODIF ID D2.", "problem": "Empty selections are accepted and passed through unchanged. The program does not read data itself, so access control depends on the SmartForm, which is not supplied.", "why": "Material document and vendor data may be shown to users who are not authorized for it, depending on the SmartForm.", "solution": "Review the data reads and authorization checks in ZSCENARIO_MAINAK. Consider requiring at least one selection value. Context needed: the SmartForm definition."}, {"id": "F6", "title": "Hard-coded SmartForm name", "severity": "Low", "category": "Best Practices", "status": "Confirmed", "location": "CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME', formname = 'ZSCENARIO_MAINAK'", "evidence": "formname = 'ZSCENARIO_MAINAK'", "problem": "The SmartForm name is a literal in the code.", "why": "Renaming the form requires a code change and a new transport.", "solution": "Move the name to a named CONSTANTS entry at the top of the program."}, {"id": "F7", "title": "Commented-out code and parameter blocks", "severity": "Low", "category": "Code Quality", "status": "Confirmed", "location": "Commented lines in both CALL FUNCTION blocks (VARIANT, DIRECT_CALL, USER_SETTINGS, OUTPUT_OPTIONS, IMPORTING, EXCEPTIONS and others)", "evidence": "*   VARIANT = ' ' / *   DIRECT_CALL = ' ' / *   USER_SETTINGS = 'X'", "problem": "Many parameter lines are commented out and not used.", "why": "Stale code makes the real call harder to read and can drift from the actual interface.", "solution": "Remove the commented lines, or keep only the parameters that are needed."}, {"id": "F8", "title": "Legacy TABLES statement", "severity": "Low", "category": "Code Quality", "status": "Confirmed", "location": "TABLES: MSEG, LFA1.", "evidence": "TABLES: MSEG, LFA1.", "problem": "The legacy TABLES statement is used to provide the work areas for the select-options.", "why": "TABLES declares global work areas, which is considered legacy style and can cause naming conflicts.", "solution": "No change is required for correctness. If refactoring, keep the names P_MBLNR and P_LIFNR, since the screen and the SmartForm call depend on them."}], "correctedCode": [{"title": "Snippet 1: error handling for SSF_FUNCTION_MODULE_NAME (F1)", "code": "DATA: fname TYPE rs38l_fnam.\n\nCALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'\n  EXPORTING\n    formname           = 'ZSCENARIO_MAINAK'\n  IMPORTING\n    fm_name            = fname\n  EXCEPTIONS\n    no_form            = 1\n    no_function_module = 2\n    OTHERS             = 3.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm function module could not be determined.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."}, {"title": "Snippet 2: clear the hidden select-option before the call (F4)", "code": "IF r1 = abap_true.\n  CLEAR p_lifnr[].\nELSE.\n  CLEAR p_mblnr[].\nENDIF."}, {"title": "Snippet 3: error handling for the SmartForm call (F2)", "code": "CALL FUNCTION fname\n  TABLES\n    k_mblnr = p_mblnr\n    k_lifnr = p_lifnr\n  EXCEPTIONS\n    formatting_error = 1\n    internal_error   = 2\n    send_error       = 3\n    user_canceled    = 4\n    OTHERS           = 5.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm output failed. Check the log or try again.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."}], "optimization": ["Fix F1 and F2 first, since they cause unhandled runtime errors.", "Clear the hidden select-option before the call (F4).", "Verify the SmartForm function module interface (F3) before testing.", "Review SmartForm data access and authorization checks (F5).", "Remove commented code and move the form name to a constant (F6, F7)."], "tests": ["R1 selected with values in P_LIFNR: P_LIFNR is cleared and the output uses only P_MBLNR (F4).", "R2 selected with values in P_MBLNR: P_MBLNR is cleared and the output uses only P_LIFNR (F4).", "Toggle R1 and R2: the correct group (D2 or D1) is hidden on the selection screen.", "Rename or remove the SmartForm in a test system: a message is shown and there is no short dump (F1).", "Cancel the print preview or output: the program exits cleanly with a message (F2).", "Run with valid data and confirm the TABLES parameters of the generated function module (F3).", "Run with empty selections: confirm the runtime and data volume are acceptable (F5).", "Run as a user without authorization for MSEG or LFA1 data: no data is shown (F5)."]}</script>
+<script id="review-data" type="application/json">{"report": {"name": "ZSCENARI0_FORM", "source": "zscenari0_form.asprog", "date": "2026-12-09", "objectType": "ABAP report (selection screen and SmartForm call)"}, "score": 5, "overall": {"assessment": "The selection-screen logic is clear, but both SmartForm calls have empty error handlers, the dynamic call interface is not verified, and hidden selection values are still passed to the form.", "qualityLevel": "Needs Improvement", "highestPriority": "F1: the error check after SSF_FUNCTION_MODULE_NAME cannot catch errors (lines 28-35)."}, "verdict": {"summary": "Main concerns: the two empty error handlers, the unverified SmartForm interface, and hidden selection values still passed to the form. Context still needed: the SmartForm ZSCENARIO_MAINAK definition (interface and data reads) and the required authorization objects in your system."}, "findings": [{"id": "F1", "title": "Error check after SSF_FUNCTION_MODULE_NAME cannot trigger", "severity": "High", "category": "Error Handling", "status": "Confirmed", "location": "Lines 21-35, CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'", "ranges": [[28, 35]], "problem": "The EXCEPTIONS clause is commented out (lines 28-32) and the IF block (lines 33-35) contains only a comment.", "why": "Without EXCEPTIONS, a missing form or function module raises a runtime error (short dump) and the IF block is never reached. If the lookup did fail, the program would still call CALL FUNCTION fname with an empty or unknown name.", "solution": "Enable the EXCEPTIONS clause and, in the IF block, show a message and leave the program.", "fix": "DATA: fname TYPE rs38l_fnam.\n\nCALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'\n  EXPORTING\n    formname           = 'ZSCENARIO_MAINAK'\n  IMPORTING\n    fm_name            = fname\n  EXCEPTIONS\n    no_form            = 1\n    no_function_module = 2\n    OTHERS             = 3.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm function module could not be determined.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."}, {"id": "F2", "title": "Error check after CALL FUNCTION fname is empty", "severity": "High", "category": "Error Handling", "status": "Confirmed", "location": "Lines 39-66, CALL FUNCTION fname", "ranges": [[57, 66]], "problem": "The EXCEPTIONS clause is commented out (lines 57-62) and the IF block (lines 64-66) contains only a comment. FORMATTING_ERROR, INTERNAL_ERROR, SEND_ERROR and USER_CANCELED are not handled.", "why": "A failed or cancelled print run can end in a short dump or an incomplete output with no message to the user.", "solution": "Enable the EXCEPTIONS clause and give each exception a clear message.", "fix": "CALL FUNCTION fname\n  TABLES\n    k_mblnr = p_mblnr\n    k_lifnr = p_lifnr\n  EXCEPTIONS\n    formatting_error = 1\n    internal_error   = 2\n    send_error       = 3\n    user_canceled    = 4\n    OTHERS           = 5.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm output failed. Check the log or try again.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."}, {"id": "F3", "title": "Dynamic SmartForm call with interface not verified in the code", "severity": "High", "category": "Reliability", "status": "Potential risk", "location": "Lines 39 and 54-56, CALL FUNCTION fname TABLES k_mblnr / k_lifnr", "ranges": [[54, 56]], "problem": "The names and types of the TABLES parameters of the generated function module are not in the supplied code. The call assumes they exist and accept the select-option tables.", "why": "A name or type mismatch causes a runtime error or wrong data. This cannot be confirmed from this file alone.", "solution": "Check the interface of the function module returned for ZSCENARIO_MAINAK in SE37. Confirm the TABLES parameter names and types match the select-option tables."}, {"id": "F4", "title": "Hidden selection-screen values are still passed to the form", "severity": "Medium", "category": "Reliability", "status": "Confirmed", "location": "Lines 54-56 and 70-79, CALL FUNCTION fname and AT SELECTION-SCREEN OUTPUT", "ranges": [[54, 56], [70, 79]], "problem": "The output logic hides the inactive select-option (screen-active = '0') but does not clear its values. Both tables are passed to the form on every run.", "why": "A user who entered values in a hidden field can get output filtered by criteria that are no longer visible on screen.", "solution": "Before the call, clear the inactive select-option based on R1 or R2.", "fix": "IF r1 = abap_true.\n  CLEAR p_lifnr[].\nELSE.\n  CLEAR p_mblnr[].\nENDIF."}, {"id": "F5", "title": "Unrestricted selection and no authorization check in the program", "severity": "Medium", "category": "Security", "status": "Potential risk", "location": "Lines 12 and 17, SELECT-OPTIONS P_MBLNR / P_LIFNR", "ranges": [[12, 12], [17, 17]], "problem": "Empty selections are accepted and passed through unchanged. The program has no AUTHORITY-CHECK. The data is read by the SmartForm, which is not in the supplied code.", "why": "Material document and vendor data may be shown to users who are not authorized for it, depending on the SmartForm.", "solution": "Review the data reads and authorization checks in ZSCENARIO_MAINAK. Consider requiring at least one selection value. Context needed: the SmartForm definition."}, {"id": "F6", "title": "Hard-coded SmartForm name", "severity": "Low", "category": "Best Practices", "status": "Confirmed", "location": "Line 23, formname = 'ZSCENARIO_MAINAK'", "ranges": [[23, 23]], "problem": "The SmartForm name is a literal in the code.", "why": "Renaming the form requires a code change and a new transport.", "solution": "Move the name to a named CONSTANTS entry at the top of the program.", "fix": "CONSTANTS gc_formname TYPE string VALUE 'ZSCENARIO_MAINAK'.\n\n* In the SSF_FUNCTION_MODULE_NAME call:\n    formname = gc_formname"}, {"id": "F7", "title": "Commented-out code and parameter blocks", "severity": "Low", "category": "Code Quality", "status": "Confirmed", "location": "Lines 24-25 and 40-53, commented parameters", "ranges": [[24, 25], [40, 53]], "problem": "Many parameter lines are commented out and not used, including VARIANT, DIRECT_CALL, USER_SETTINGS and OUTPUT_OPTIONS.", "why": "Stale code makes the real call harder to read and can drift from the actual interface.", "solution": "Remove the commented lines, or keep only the parameters that are needed."}, {"id": "F8", "title": "Legacy TABLES statement", "severity": "Low", "category": "Code Quality", "status": "Confirmed", "location": "Line 7, TABLES: MSEG, LFA1.", "ranges": [[7, 7]], "problem": "The legacy TABLES statement provides the work areas for the select-options.", "why": "TABLES declares global work areas, which is considered legacy style and can cause naming conflicts.", "solution": "No change is required for correctness. If refactoring, keep the names P_MBLNR and P_LIFNR, since the screen and the SmartForm call depend on them."}], "correctedCode": [{"title": "Error handling for SSF_FUNCTION_MODULE_NAME (F1)", "code": "DATA: fname TYPE rs38l_fnam.\n\nCALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'\n  EXPORTING\n    formname           = 'ZSCENARIO_MAINAK'\n  IMPORTING\n    fm_name            = fname\n  EXCEPTIONS\n    no_form            = 1\n    no_function_module = 2\n    OTHERS             = 3.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm function module could not be determined.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."}, {"title": "Clear the hidden select-option before the call (F4)", "code": "IF r1 = abap_true.\n  CLEAR p_lifnr[].\nELSE.\n  CLEAR p_mblnr[].\nENDIF."}, {"title": "Error handling for the SmartForm call (F2)", "code": "CALL FUNCTION fname\n  TABLES\n    k_mblnr = p_mblnr\n    k_lifnr = p_lifnr\n  EXCEPTIONS\n    formatting_error = 1\n    internal_error   = 2\n    send_error       = 3\n    user_canceled    = 4\n    OTHERS           = 5.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm output failed. Check the log or try again.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."}], "optimization": ["Fix F1 and F2 first, since they cause unhandled runtime errors.", "Clear the hidden select-option before the call (F4).", "Verify the SmartForm function module interface (F3) before testing.", "Review SmartForm data access and authorization checks (F5).", "Remove commented code and move the form name to a constant (F6, F7)."], "tests": ["R1 selected with values in P_LIFNR: P_LIFNR is cleared and the output uses only P_MBLNR (F4).", "R2 selected with values in P_MBLNR: P_MBLNR is cleared and the output uses only P_LIFNR (F4).", "Toggle R1 and R2: the correct group (D2 or D1) is hidden on the selection screen.", "Rename or remove the SmartForm in a test system: a message is shown and there is no short dump (F1).", "Cancel the print preview or output: the program exits cleanly with a message (F2).", "Run with valid data and confirm the TABLES parameters of the generated function module (F3).", "Run with empty selections: confirm the runtime and data volume are acceptable (F5).", "Run as a user without authorization for MSEG or LFA1 data: no data is shown (F5)."], "sourceLines": ["*&---------------------------------------------------------------------*", "*& Report ZSCENARI0_FORM", "*&---------------------------------------------------------------------*", "*&", "*&---------------------------------------------------------------------*", "REPORT ZSCENARI0_FORM.", "TABLES: MSEG, LFA1.", "SELECTION-SCREEN BEGIN OF LINE.", "  SELECTION-SCREEN COMMENT 8(40) L1.", "  PARAMETERS: R1 RADIOBUTTON GROUP G1 DEFAULT 'X' USER-COMMAND FC1.", "  SELECTION-SCREEN END OF LINE.", "SELECT-OPTIONS: P_MBLNR FOR MSEG-MBLNR MODIF ID D1.", "SELECTION-SCREEN BEGIN OF LINE.", "  SELECTION-SCREEN COMMENT 8(40) L2.", "PARAMETERS: R2 RADIOBUTTON GROUP G1.", "SELECTION-SCREEN END OF LINE.", "SELECT-OPTIONS: P_LIFNR FOR LFA1-LIFNR MODIF ID D2.", "", "DATA: fname TYPE RS38L_FNAM.", "", "CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'", "  EXPORTING", "    formname                 = 'ZSCENARIO_MAINAK'", "*   VARIANT                  = ' '", "*   DIRECT_CALL              = ' '", " IMPORTING", "   FM_NAME                  = fname", "* EXCEPTIONS", "*   NO_FORM                  = 1", "*   NO_FUNCTION_MODULE       = 2", "*   OTHERS                   = 3", "          .", "IF sy-subrc <> 0.", "* Implement suitable error handling here", "ENDIF.", "", "", "", "CALL FUNCTION fname", "* EXPORTING", "*   ARCHIVE_INDEX              =", "*   ARCHIVE_INDEX_TAB          =", "*   ARCHIVE_PARAMETERS         =", "*   CONTROL_PARAMETERS         =", "*   MAIL_APPL_OBJ              =", "*   MAIL_RECIPIENT             =", "*   MAIL_SENDER                =", "*   OUTPUT_OPTIONS             =", "*   USER_SETTINGS              = 'X'", "* IMPORTING", "*   DOCUMENT_OUTPUT_INFO       =", "*   JOB_OUTPUT_INFO            =", "*   JOB_OUTPUT_OPTIONS         =", "  TABLES", "    k_mblnr                    = p_mblnr", "    k_lifnr                    = p_lifnr", "* EXCEPTIONS", "*   FORMATTING_ERROR           = 1", "*   INTERNAL_ERROR             = 2", "*   SEND_ERROR                 = 3", "*   USER_CANCELED              = 4", "*   OTHERS                     = 5", "          .", "IF sy-subrc <> 0.", "* Implement suitable error handling here", "ENDIF.", "INITIALIZATION.", "  l1 = 'Choose Material Number Here -----> '.", "  l2 = 'Choose Account Number Here -----> '.", "AT SELECTION-SCREEN OUTPUT.", "  LOOP AT SCREEN.", "    IF r1 = 'X' AND screen-group1 = 'D2'.", "      screen-active = '0'.", "      MODIFY SCREEN.", "    ENDIF.", "    IF r2 = 'X' AND screen-group1 = 'D1'.", "      screen-active = '0'.", "      MODIFY SCREEN.", "    ENDIF.", "  ENDLOOP."]}</script>
 
 <script>
-const SEV = [
-  { key: "Critical", color: "#8e1b1b" },
-  { key: "High", color: "#d9480f" },
-  { key: "Medium", color: "#e8a300" },
-  { key: "Low", color: "#2b8a3e" }
-];
-const PALETTE = ["#1f3b5a", "#3b7dd8", "#e8a300", "#2b8a3e", "#8e1b1b", "#7c5cbf", "#00838f", "#6d6d6d"];
-let DATA = null;
+const DATA = JSON.parse(document.getElementById('review-data').textContent);
+const F = DATA.findings || [];
+const ORDER = ['Critical', 'High', 'Medium', 'Low'];
+const COLOR = { Critical: '#7f1d1d', High: '#ef4444', Medium: '#f59e0b', Low: '#21a366' };
+const CLS = { Critical: 'critical', High: 'high', Medium: 'medium', Low: 'low' };
 
 function $(id) { return document.getElementById(id); }
 function esc(s) {
-  return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, c =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function sevColor(s) { const f = SEV.find(x => x.key === s); return f ? f.color : "#777"; }
-function countBy(arr, fn) {
+function countBy(fn) {
   const m = {};
-  arr.forEach(x => { const k = fn(x) || "Unspecified"; m[k] = (m[k] || 0) + 1; });
+  F.forEach(x => { const k = fn(x); m[k] = (m[k] || 0) + 1; });
   return m;
 }
-function field(label, value) { return value ? `<p><b>${esc(label)}:</b> ${esc(value)}</p>` : ""; }
-function listHtml(arr) {
-  return (arr && arr.length)
-    ? "<ol>" + arr.map(x => `<li>${esc(x)}</li>`).join("") + "</ol>"
-    : "<p class='count-note'>None provided.</p>";
+function rangeLabel(ranges) {
+  return ranges.map(r => r[0] === r[1] ? 'line ' + r[0] : 'lines ' + r[0] + '-' + r[1]).join(', ');
+}
+function snippet(ranges) {
+  const src = DATA.sourceLines || [];
+  return ranges.map((r, i) => {
+    let out = i > 0 ? '<span class="ln"></span>...\n' : '';
+    for (let n = r[0]; n <= r[1]; n++) {
+      out += '<span class="ln">' + n + '</span>' + esc(src[n - 1] === undefined ? '' : src[n - 1]) + '\n';
+    }
+    return out;
+  }).join('');
 }
 
-function loadData(obj) {
-  DATA = obj;
-  $("empty").classList.add("hidden");
-  $("content").classList.remove("hidden");
-  render();
-}
-
-function render() {
+function renderHeader() {
   const r = DATA.report || {};
-  const f = DATA.findings || [];
+  $('title').textContent = (r.name || 'Code') + ' Review';
+  $('subtitle').textContent = [r.objectType, 'Reviewed ' + (r.date || '')].filter(Boolean).join(' \u00b7 ');
+}
 
-  $("title").textContent = r.name ? r.name + " - Code Review Dashboard" : "Code Review Dashboard";
-  $("meta").textContent = [r.source, r.date, r.objectType].filter(Boolean).join("  |  ");
-
-  const confirmed = f.filter(x => x.status === "Confirmed").length;
-  const potential = f.filter(x => x.status === "Potential risk").length;
-  const critHigh = f.filter(x => x.severity === "Critical" || x.severity === "High").length;
-  const kpis = [
-    ["Quality score", (DATA.score ?? "-") + " / 10"],
-    ["Total findings", f.length],
-    ["Confirmed", confirmed],
-    ["Potential risk", potential],
-    ["Critical / High", critHigh]
-  ];
-  $("kpis").innerHTML = kpis.map(([l, v]) =>
-    `<div class="kpi"><div class="val">${esc(v)}</div><div class="lbl">${esc(l)}</div></div>`).join("");
-
-  const sc = countBy(f, x => x.severity);
-  const max = Math.max(1, ...SEV.map(s => sc[s.key] || 0));
-  $("sevBars").innerHTML = SEV.map(s => {
-    const n = sc[s.key] || 0;
-    return `<div class="bar-row"><span class="name">${s.key}</span>` +
-      `<div class="bar-track"><div class="bar-fill" style="width:${(n / max) * 100}%;background:${s.color}"></div></div>` +
-      `<span class="count">${n}</span></div>`;
-  }).join("");
-
-  const cc = countBy(f, x => x.category);
-  const cats = Object.keys(cc);
-  const total = f.length || 1;
-  let acc = 0;
-  const stops = cats.map((c, i) => {
-    const start = (acc / total) * 100;
-    acc += cc[c];
-    const end = (acc / total) * 100;
-    return `${PALETTE[i % PALETTE.length]} ${start}% ${end}%`;
-  });
-  $("donut").style.background = cats.length ? `conic-gradient(${stops.join(",")})` : "#eee";
-  $("donutLegend").innerHTML = cats.map((c, i) =>
-    `<div><span class="sw" style="background:${PALETTE[i % PALETTE.length]}"></span>${esc(c)}: ${cc[c]}</div>`).join("")
-    || "<div>No findings</div>";
-
-  $("fSev").innerHTML = '<option value="">All</option>' + SEV.map(s => `<option>${s.key}</option>`).join("");
-  const statuses = [...new Set(f.map(x => x.status).filter(Boolean))];
-  $("fStatus").innerHTML = '<option value="">All</option>' + statuses.map(s => `<option>${esc(s)}</option>`).join("");
-  applyFilters();
-
+function renderKpis() {
   const o = DATA.overall || {};
-  $("overall").innerHTML =
-    (o.assessment ? `<p>${esc(o.assessment)}</p>` : "") +
-    field("Highest-priority confirmed issue", o.highestPriority) +
-    field("Quality level", o.qualityLevel);
-
-  $("corrected").innerHTML = (DATA.correctedCode || []).map(c =>
-    `<h3 style="font-size:14px">${esc(c.title)}</h3><pre>${esc(c.code)}</pre>`).join("")
-    || "<p class='count-note'>None provided.</p>";
-  $("optimization").innerHTML = listHtml(DATA.optimization);
-  $("tests").innerHTML = listHtml(DATA.tests);
-  $("verdict").innerHTML = DATA.verdict && DATA.verdict.summary ? `<p>${esc(DATA.verdict.summary)}</p>` : "";
+  const conf = F.filter(x => x.status === 'Confirmed').length;
+  const pot = F.filter(x => x.status === 'Potential risk').length;
+  const high = F.filter(x => x.severity === 'Critical' || x.severity === 'High').length;
+  const items = [
+    ['Quality score', (DATA.score ?? '-') + ' / 10', o.qualityLevel || ''],
+    ['Total findings', F.length, 'Evidence-based review'],
+    ['Confirmed', conf, 'Visible in source'],
+    ['Potential risk', pot, 'Context required'],
+    ['High priority', high, 'Fix first']
+  ];
+  $('kpis').innerHTML = items.map(([l, v, n]) =>
+    '<article class="kpi"><div class="kpi-label">' + esc(l) + '</div><div class="kpi-value">' + esc(v) +
+    '</div><div class="kpi-note">' + esc(n) + '</div></article>').join('');
 }
 
-function applyFilters() {
-  const all = DATA.findings || [];
-  const sev = $("fSev").value;
-  const st = $("fStatus").value;
-  const list = all.filter(x => (!sev || x.severity === sev) && (!st || x.status === st));
-  $("findingCount").textContent = `Showing ${list.length} of ${all.length} findings`;
-  $("findings").innerHTML = list.map(x => `
-    <details class="finding" style="border-left-color:${sevColor(x.severity)}">
-      <summary>
-        <span class="badge" style="background:${sevColor(x.severity)}">${esc(x.severity)}</span>
-        <span class="status">${esc(x.status)}</span>
-        ${esc(x.id ? x.id + ": " : "")}${esc(x.title)}
-        <span class="sub">${esc(x.category)} | ${esc(x.location)}</span>
-      </summary>
-      <div class="body">
-        ${x.evidence ? `<p><b>Evidence:</b></p><pre>${esc(x.evidence)}</pre>` : ""}
-        ${field("Problem", x.problem)}
-        ${field("Why it matters", x.why)}
-        ${field("Recommended solution", x.solution)}
-      </div>
-    </details>`).join("") || "<p class='count-note'>No findings match the filters.</p>";
+function renderSeverity() {
+  const c = countBy(x => x.severity);
+  const max = Math.max(1, ...ORDER.map(s => c[s] || 0));
+  $('bars').innerHTML = ORDER.map(s => {
+    const n = c[s] || 0;
+    return '<div class="bar-wrap"><div class="bar ' + CLS[s] + '" style="height:' + (n / max) * 100 +
+      '%"></div><div class="bar-label">' + s + ' \u00b7 ' + n + '</div></div>';
+  }).join('');
 }
 
-function onFile(ev) {
-  const file = ev.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try { loadData(JSON.parse(reader.result)); }
-    catch (e) { alert("Invalid review data file: " + e.message); }
-  };
-  reader.readAsText(file);
+function renderMix() {
+  const c = countBy(x => x.severity);
+  const total = F.length || 1;
+  let acc = 0;
+  const stops = [];
+  ORDER.forEach(s => {
+    if (!c[s]) return;
+    const a = (acc / total) * 100;
+    acc += c[s];
+    stops.push(COLOR[s] + ' ' + a + '% ' + (acc / total) * 100 + '%');
+  });
+  $('donut').style.background = stops.length ? 'conic-gradient(' + stops.join(',') + ')' : '#eee';
+  $('donutTotal').textContent = F.length;
+  $('legend').innerHTML = ORDER.map(s => {
+    const n = c[s] || 0;
+    return '<div><i class="dot" style="background:' + COLOR[s] + '"></i>' + s + ': ' + n +
+      ' (' + Math.round((n / total) * 100) + '%)</div>';
+  }).join('');
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  $("fileInput").addEventListener("change", onFile);
-  $("fSev").addEventListener("change", applyFilters);
-  $("fStatus").addEventListener("change", applyFilters);
-  const embedded = $("review-data").textContent.trim();
-  if (embedded) {
-    try { loadData(JSON.parse(embedded)); }
-    catch (e) { console.error("Embedded review data is invalid:", e); }
-  }
-});
+function renderFilters() {
+  $('sev').innerHTML = '<option value="">All severity</option>' + ORDER.map(s => '<option>' + s + '</option>').join('');
+  const statuses = [...new Set(F.map(x => x.status))];
+  $('status').innerHTML = '<option value="">All status</option>' + statuses.map(s => '<option>' + esc(s) + '</option>').join('');
+}
+
+function renderFindings() {
+  $('findings').innerHTML = F.map(x => {
+    const cls = CLS[x.severity] || 'low';
+    const fix = x.fix ? '<div class="code-label fix">Suggested fix</div><pre class="code fix-code">' + esc(x.fix) + '</pre>' : '';
+    return '<details class="finding" data-sev="' + esc(x.severity) + '" data-status="' + esc(x.status) + '">' +
+      '<summary><span class="sev sev-' + cls + '">' + esc(x.severity) + '</span>' +
+      '<span class="ftitle"><b>' + esc(x.id) + '</b> &mdash; ' + esc(x.title) +
+      '<small>' + esc(x.category) + ' &middot; ' + esc(x.location) + '</small></span>' +
+      '<span class="status">' + esc(x.status) + '</span><span class="chev">&#9662;</span></summary>' +
+      '<div class="fbody">' +
+      '<p>' + esc(x.problem) + '</p>' +
+      '<p><b>Why it matters:</b> ' + esc(x.why) + '</p>' +
+      '<p><b>Recommended solution:</b> ' + esc(x.solution) + '</p>' +
+      '<div class="code-label">Source &middot; ' + esc(DATA.report.source) + ', ' + esc(rangeLabel(x.ranges)) + '</div>' +
+      '<pre class="code">' + snippet(x.ranges) + '</pre>' + fix +
+      '</div></details>';
+  }).join('') || '<p class="kpi-note">No findings.</p>';
+}
+
+function renderSections() {
+  $('corrected').innerHTML = (DATA.correctedCode || []).map(c =>
+    '<div class="code-label">' + esc(c.title) + '</div><pre class="code fix-code">' + esc(c.code) + '</pre>').join('')
+    || '<p class="kpi-note">None provided.</p>';
+  $('optimization').innerHTML = (DATA.optimization || []).map(x => '<li>' + esc(x) + '</li>').join('');
+  $('tests').innerHTML = (DATA.tests || []).map(x => '<li>' + esc(x) + '</li>').join('');
+}
+
+function filterFindings() {
+  const s = $('sev').value, st = $('status').value;
+  document.querySelectorAll('.finding').forEach(e => {
+    const hide = (!!s && e.dataset.sev !== s) || (!!st && e.dataset.status !== st);
+    e.classList.toggle('hide', hide);
+  });
+}
+function toggleAll(open) {
+  document.querySelectorAll('.finding:not(.hide)').forEach(e => { e.open = open; });
+}
+
+function tick() {
+  $('clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+renderHeader();
+renderKpis();
+renderSeverity();
+renderMix();
+renderFilters();
+renderFindings();
+renderSections();
+tick();
+setInterval(tick, 1000);
 </script>
-</body>
-</html>
+</body></html>

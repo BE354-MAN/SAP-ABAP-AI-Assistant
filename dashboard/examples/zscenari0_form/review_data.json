@@ -7,12 +7,12 @@
   },
   "score": 5,
   "overall": {
-    "assessment": "The selection-screen logic is clear and the code is short. Both SmartForm calls have empty error handlers, the dynamic call interface is not verified, and hidden selection values are still passed to the form.",
+    "assessment": "The selection-screen logic is clear, but both SmartForm calls have empty error handlers, the dynamic call interface is not verified, and hidden selection values are still passed to the form.",
     "qualityLevel": "Needs Improvement",
-    "highestPriority": "F1, the error check after SSF_FUNCTION_MODULE_NAME cannot catch errors."
+    "highestPriority": "F1: the error check after SSF_FUNCTION_MODULE_NAME cannot catch errors (lines 28-35)."
   },
   "verdict": {
-    "summary": "Main concerns: the two empty error handlers, the unverified SmartForm interface, and hidden selection values still passed to the form. Context still needed: the SmartForm ZSCENARIO_MAINAK definition and the required authorization objects."
+    "summary": "Main concerns: the two empty error handlers, the unverified SmartForm interface, and hidden selection values still passed to the form. Context still needed: the SmartForm ZSCENARIO_MAINAK definition (interface and data reads) and the required authorization objects in your system."
   },
   "findings": [
     {
@@ -21,11 +21,12 @@
       "severity": "High",
       "category": "Error Handling",
       "status": "Confirmed",
-      "location": "CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME' block; EXCEPTIONS lines commented out; empty IF sy-subrc <> 0 block",
-      "evidence": "* EXCEPTIONS / * NO_FORM = 1 ... / IF sy-subrc <> 0. / * Implement suitable error handling here / ENDIF.",
-      "problem": "The EXCEPTIONS clause is commented out and the IF block contains only a comment.",
+      "location": "Lines 21-35, CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'",
+      "ranges": [[28, 35]],
+      "problem": "The EXCEPTIONS clause is commented out (lines 28-32) and the IF block (lines 33-35) contains only a comment.",
       "why": "Without EXCEPTIONS, a missing form or function module raises a runtime error (short dump) and the IF block is never reached. If the lookup did fail, the program would still call CALL FUNCTION fname with an empty or unknown name.",
-      "solution": "Enable the EXCEPTIONS clause and, in the IF block, show a message and leave the program."
+      "solution": "Enable the EXCEPTIONS clause and, in the IF block, show a message and leave the program.",
+      "fix": "DATA: fname TYPE rs38l_fnam.\n\nCALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'\n  EXPORTING\n    formname           = 'ZSCENARIO_MAINAK'\n  IMPORTING\n    fm_name            = fname\n  EXCEPTIONS\n    no_form            = 1\n    no_function_module = 2\n    OTHERS             = 3.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm function module could not be determined.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."
     },
     {
       "id": "F2",
@@ -33,11 +34,12 @@
       "severity": "High",
       "category": "Error Handling",
       "status": "Confirmed",
-      "location": "CALL FUNCTION fname block; EXCEPTIONS lines commented out; empty IF sy-subrc <> 0 block",
-      "evidence": "* EXCEPTIONS / * FORMATTING_ERROR = 1 / * INTERNAL_ERROR = 2 / * SEND_ERROR = 3 / * USER_CANCELED = 4 / * OTHERS = 5 / IF sy-subrc <> 0. / * Implement suitable error handling here",
-      "problem": "Same pattern as F1: no exceptions declared and an empty error handler. FORMATTING_ERROR, INTERNAL_ERROR, SEND_ERROR and USER_CANCELED are not handled.",
+      "location": "Lines 39-66, CALL FUNCTION fname",
+      "ranges": [[57, 66]],
+      "problem": "The EXCEPTIONS clause is commented out (lines 57-62) and the IF block (lines 64-66) contains only a comment. FORMATTING_ERROR, INTERNAL_ERROR, SEND_ERROR and USER_CANCELED are not handled.",
       "why": "A failed or cancelled print run can end in a short dump or an incomplete output with no message to the user.",
-      "solution": "Enable the EXCEPTIONS clause and give each exception a clear message."
+      "solution": "Enable the EXCEPTIONS clause and give each exception a clear message.",
+      "fix": "CALL FUNCTION fname\n  TABLES\n    k_mblnr = p_mblnr\n    k_lifnr = p_lifnr\n  EXCEPTIONS\n    formatting_error = 1\n    internal_error   = 2\n    send_error       = 3\n    user_canceled    = 4\n    OTHERS           = 5.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm output failed. Check the log or try again.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."
     },
     {
       "id": "F3",
@@ -45,9 +47,9 @@
       "severity": "High",
       "category": "Reliability",
       "status": "Potential risk",
-      "location": "CALL FUNCTION fname, TABLES k_mblnr = p_mblnr and k_lifnr = p_lifnr",
-      "evidence": "CALL FUNCTION fname / TABLES / k_mblnr = p_mblnr / k_lifnr = p_lifnr",
-      "problem": "The names and types of the generated function module's TABLES parameters are not in the supplied code. The call assumes they exist and accept the select-option tables.",
+      "location": "Lines 39 and 54-56, CALL FUNCTION fname TABLES k_mblnr / k_lifnr",
+      "ranges": [[54, 56]],
+      "problem": "The names and types of the TABLES parameters of the generated function module are not in the supplied code. The call assumes they exist and accept the select-option tables.",
       "why": "A name or type mismatch causes a runtime error or wrong data. This cannot be confirmed from this file alone.",
       "solution": "Check the interface of the function module returned for ZSCENARIO_MAINAK in SE37. Confirm the TABLES parameter names and types match the select-option tables."
     },
@@ -57,11 +59,12 @@
       "severity": "Medium",
       "category": "Reliability",
       "status": "Confirmed",
-      "location": "AT SELECTION-SCREEN OUTPUT (screen-active = '0' for groups D1 and D2); CALL FUNCTION fname TABLES k_mblnr = p_mblnr, k_lifnr = p_lifnr",
-      "evidence": "IF r1 = 'X' AND screen-group1 = 'D2'. / screen-active = '0'. / TABLES k_mblnr = p_mblnr k_lifnr = p_lifnr",
-      "problem": "The output logic hides the inactive select-option but does not clear its values. Both tables are passed to the form on every run.",
+      "location": "Lines 54-56 and 70-79, CALL FUNCTION fname and AT SELECTION-SCREEN OUTPUT",
+      "ranges": [[54, 56], [70, 79]],
+      "problem": "The output logic hides the inactive select-option (screen-active = '0') but does not clear its values. Both tables are passed to the form on every run.",
       "why": "A user who entered values in a hidden field can get output filtered by criteria that are no longer visible on screen.",
-      "solution": "Before the call, clear the inactive select-option based on R1 or R2."
+      "solution": "Before the call, clear the inactive select-option based on R1 or R2.",
+      "fix": "IF r1 = abap_true.\n  CLEAR p_lifnr[].\nELSE.\n  CLEAR p_mblnr[].\nENDIF."
     },
     {
       "id": "F5",
@@ -69,9 +72,9 @@
       "severity": "Medium",
       "category": "Security",
       "status": "Potential risk",
-      "location": "SELECT-OPTIONS P_MBLNR FOR MSEG-MBLNR and P_LIFNR FOR LFA1-LIFNR; no AUTHORITY-CHECK in the report",
-      "evidence": "SELECT-OPTIONS: P_MBLNR FOR MSEG-MBLNR MODIF ID D1. / SELECT-OPTIONS: P_LIFNR FOR LFA1-LIFNR MODIF ID D2.",
-      "problem": "Empty selections are accepted and passed through unchanged. The program does not read data itself, so access control depends on the SmartForm, which is not supplied.",
+      "location": "Lines 12 and 17, SELECT-OPTIONS P_MBLNR / P_LIFNR",
+      "ranges": [[12, 12], [17, 17]],
+      "problem": "Empty selections are accepted and passed through unchanged. The program has no AUTHORITY-CHECK. The data is read by the SmartForm, which is not in the supplied code.",
       "why": "Material document and vendor data may be shown to users who are not authorized for it, depending on the SmartForm.",
       "solution": "Review the data reads and authorization checks in ZSCENARIO_MAINAK. Consider requiring at least one selection value. Context needed: the SmartForm definition."
     },
@@ -81,11 +84,12 @@
       "severity": "Low",
       "category": "Best Practices",
       "status": "Confirmed",
-      "location": "CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME', formname = 'ZSCENARIO_MAINAK'",
-      "evidence": "formname = 'ZSCENARIO_MAINAK'",
+      "location": "Line 23, formname = 'ZSCENARIO_MAINAK'",
+      "ranges": [[23, 23]],
       "problem": "The SmartForm name is a literal in the code.",
       "why": "Renaming the form requires a code change and a new transport.",
-      "solution": "Move the name to a named CONSTANTS entry at the top of the program."
+      "solution": "Move the name to a named CONSTANTS entry at the top of the program.",
+      "fix": "CONSTANTS gc_formname TYPE string VALUE 'ZSCENARIO_MAINAK'.\n\n* In the SSF_FUNCTION_MODULE_NAME call:\n    formname = gc_formname"
     },
     {
       "id": "F7",
@@ -93,9 +97,9 @@
       "severity": "Low",
       "category": "Code Quality",
       "status": "Confirmed",
-      "location": "Commented lines in both CALL FUNCTION blocks (VARIANT, DIRECT_CALL, USER_SETTINGS, OUTPUT_OPTIONS, IMPORTING, EXCEPTIONS and others)",
-      "evidence": "*   VARIANT = ' ' / *   DIRECT_CALL = ' ' / *   USER_SETTINGS = 'X'",
-      "problem": "Many parameter lines are commented out and not used.",
+      "location": "Lines 24-25 and 40-53, commented parameters",
+      "ranges": [[24, 25], [40, 53]],
+      "problem": "Many parameter lines are commented out and not used, including VARIANT, DIRECT_CALL, USER_SETTINGS and OUTPUT_OPTIONS.",
       "why": "Stale code makes the real call harder to read and can drift from the actual interface.",
       "solution": "Remove the commented lines, or keep only the parameters that are needed."
     },
@@ -105,24 +109,24 @@
       "severity": "Low",
       "category": "Code Quality",
       "status": "Confirmed",
-      "location": "TABLES: MSEG, LFA1.",
-      "evidence": "TABLES: MSEG, LFA1.",
-      "problem": "The legacy TABLES statement is used to provide the work areas for the select-options.",
+      "location": "Line 7, TABLES: MSEG, LFA1.",
+      "ranges": [[7, 7]],
+      "problem": "The legacy TABLES statement provides the work areas for the select-options.",
       "why": "TABLES declares global work areas, which is considered legacy style and can cause naming conflicts.",
       "solution": "No change is required for correctness. If refactoring, keep the names P_MBLNR and P_LIFNR, since the screen and the SmartForm call depend on them."
     }
   ],
   "correctedCode": [
     {
-      "title": "Snippet 1: error handling for SSF_FUNCTION_MODULE_NAME (F1)",
+      "title": "Error handling for SSF_FUNCTION_MODULE_NAME (F1)",
       "code": "DATA: fname TYPE rs38l_fnam.\n\nCALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'\n  EXPORTING\n    formname           = 'ZSCENARIO_MAINAK'\n  IMPORTING\n    fm_name            = fname\n  EXCEPTIONS\n    no_form            = 1\n    no_function_module = 2\n    OTHERS             = 3.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm function module could not be determined.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."
     },
     {
-      "title": "Snippet 2: clear the hidden select-option before the call (F4)",
+      "title": "Clear the hidden select-option before the call (F4)",
       "code": "IF r1 = abap_true.\n  CLEAR p_lifnr[].\nELSE.\n  CLEAR p_mblnr[].\nENDIF."
     },
     {
-      "title": "Snippet 3: error handling for the SmartForm call (F2)",
+      "title": "Error handling for the SmartForm call (F2)",
       "code": "CALL FUNCTION fname\n  TABLES\n    k_mblnr = p_mblnr\n    k_lifnr = p_lifnr\n  EXCEPTIONS\n    formatting_error = 1\n    internal_error   = 2\n    send_error       = 3\n    user_canceled    = 4\n    OTHERS           = 5.\nIF sy-subrc <> 0.\n  MESSAGE 'SmartForm output failed. Check the log or try again.' TYPE 'S' DISPLAY LIKE 'E'.\n  LEAVE LIST-PROCESSING.\nENDIF."
     }
   ],

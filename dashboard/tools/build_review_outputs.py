@@ -3,9 +3,9 @@
 Usage (from the repo root):
     python dashboard/tools/build_review_outputs.py dashboard/examples/<program>/review_data.json
 
-Outputs are written to the same folder as review_data.json.
-The dashboard is the shared template with the review data embedded.
-Requires Python 3 and python-docx for the Word report.
+The ABAP source named in report.source must be in the same folder as review_data.json.
+Code snippets are read from that file using the line ranges in each finding, so the
+line numbers always match the source. Outputs are written to the same folder.
 """
 import json
 import sys
@@ -20,11 +20,27 @@ TEMPLATE = ROOT / 'template' / 'review_dashboard_template.html'
 EMBED_MARKER = '<script id="review-data" type="application/json"></script>'
 
 
+def load_source(folder, name):
+    path = folder / name
+    if not path.exists():
+        raise SystemExit(f'Source file not found: {path}')
+    return path.read_text(encoding='utf-8', errors='replace').splitlines()
+
+
+def check_ranges(data, line_count):
+    for f in data.get('findings', []):
+        for start, end in f.get('ranges', []):
+            if not (1 <= start <= end <= line_count):
+                raise SystemExit(
+                    f"{f.get('id')}: lines {start}-{end} are outside the source file ({line_count} lines)."
+                )
+
+
 def build_dashboard(data, out_dir):
     html = TEMPLATE.read_text(encoding='utf-8')
     if EMBED_MARKER not in html:
         raise SystemExit('Embed marker not found in template.')
-    # Prevent the JSON from closing the script tag.
+    # Stop the JSON from closing the script tag.
     payload = json.dumps(data, ensure_ascii=False).replace('</', '<\\/')
     html = html.replace(
         EMBED_MARKER,
@@ -42,6 +58,16 @@ def add_field(doc, label, value):
         p.add_run(str(value))
 
 
+def add_code(doc, code):
+    for line in code.split('\n'):
+        p = doc.add_paragraph()
+        p.paragraph_format.space_after = Pt(0)
+        r = p.add_run(line or ' ')
+        r.font.name = 'Consolas'
+        r.font.size = Pt(9)
+    doc.add_paragraph()
+
+
 def build_word_report(data, out_dir):
     report = data.get('report', {})
     doc = Document()
@@ -50,11 +76,12 @@ def build_word_report(data, out_dir):
 
     title = doc.add_heading((report.get('name') or 'Code') + ' Code Review Report', 0)
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    doc.add_paragraph(' | '.join(x for x in [
+    parts = [
         'Source: ' + report.get('source', ''),
         'Review date: ' + report.get('date', ''),
         report.get('objectType', ''),
-    ] if x.split(': ')[-1]))
+    ]
+    doc.add_paragraph(' | '.join(p for p in parts if p.split(': ')[-1]))
 
     overall = data.get('overall', {})
     doc.add_heading('1. Overall Assessment', 1)
@@ -66,7 +93,7 @@ def build_word_report(data, out_dir):
 
     doc.add_heading('2. Findings', 1)
     for f in data.get('findings', []):
-        doc.add_heading(f"{f.get('id', '')}: {f.get('title', '')}".strip(': '), 2)
+        doc.add_heading(f"{f.get('id', '')}: {f.get('title', '')}", 2)
         meta = doc.add_paragraph()
         meta.add_run('Severity: ').bold = True
         meta.add_run(f.get('severity', '') + '   ')
@@ -75,25 +102,17 @@ def build_word_report(data, out_dir):
         meta.add_run('Status: ').bold = True
         meta.add_run(f.get('status', ''))
         add_field(doc, 'Location', f.get('location'))
-        if f.get('evidence'):
-            p = doc.add_paragraph()
-            p.add_run('Evidence: ').bold = True
-            code_run = p.add_run(f['evidence'])
-            code_run.font.name = 'Consolas'
-            code_run.font.size = Pt(9)
         add_field(doc, 'Problem', f.get('problem'))
         add_field(doc, 'Why it matters', f.get('why'))
         add_field(doc, 'Recommended solution', f.get('solution'))
+        if f.get('fix'):
+            doc.add_paragraph().add_run('Suggested fix:').bold = True
+            add_code(doc, f['fix'])
 
     doc.add_heading('3. Corrected Code Snippets', 1)
     for c in data.get('correctedCode', []):
-        doc.add_paragraph(c.get('title', '')).runs[0].bold = True
-        for line in c.get('code', '').split('\n'):
-            p = doc.add_paragraph()
-            p.paragraph_format.space_after = Pt(0)
-            r = p.add_run(line or ' ')
-            r.font.name = 'Consolas'
-            r.font.size = Pt(9)
+        doc.add_paragraph().add_run(c.get('title', '')).bold = True
+        add_code(doc, c.get('code', ''))
 
     doc.add_heading('4. Optimization Recommendations', 1)
     for item in data.get('optimization', []):
@@ -118,9 +137,14 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     json_path = Path(sys.argv[1]).resolve()
-    data = json.loads(json_path.read_text(encoding='utf-8'))
     out_dir = json_path.parent
-    print('Dashboard:', build_dashboard(data, out_dir))
+    data = json.loads(json_path.read_text(encoding='utf-8'))
+
+    source = load_source(out_dir, data['report']['source'])
+    check_ranges(data, len(source))
+    dashboard_data = dict(data, sourceLines=source)
+
+    print('Dashboard:', build_dashboard(dashboard_data, out_dir))
     print('Word report:', build_word_report(data, out_dir))
 
 
