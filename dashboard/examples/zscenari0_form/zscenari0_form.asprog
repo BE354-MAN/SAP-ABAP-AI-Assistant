@@ -1,0 +1,80 @@
+*&---------------------------------------------------------------------*
+*& Report ZSCENARI0_FORM
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+REPORT ZSCENARI0_FORM.
+TABLES: MSEG, LFA1.
+SELECTION-SCREEN BEGIN OF LINE.
+  SELECTION-SCREEN COMMENT 8(40) L1.
+  PARAMETERS: R1 RADIOBUTTON GROUP G1 DEFAULT 'X' USER-COMMAND FC1.
+  SELECTION-SCREEN END OF LINE.
+SELECT-OPTIONS: P_MBLNR FOR MSEG-MBLNR MODIF ID D1.
+SELECTION-SCREEN BEGIN OF LINE.
+  SELECTION-SCREEN COMMENT 8(40) L2.
+PARAMETERS: R2 RADIOBUTTON GROUP G1.
+SELECTION-SCREEN END OF LINE.
+SELECT-OPTIONS: P_LIFNR FOR LFA1-LIFNR MODIF ID D2.
+
+DATA: fname TYPE RS38L_FNAM.
+
+CALL FUNCTION 'SSF_FUNCTION_MODULE_NAME'
+  EXPORTING
+    formname                 = 'ZSCENARIO_MAINAK'
+*   VARIANT                  = ' '
+*   DIRECT_CALL              = ' '
+ IMPORTING
+   FM_NAME                  = fname
+* EXCEPTIONS
+*   NO_FORM                  = 1
+*   NO_FUNCTION_MODULE       = 2
+*   OTHERS                   = 3
+          .
+IF sy-subrc <> 0.
+* Implement suitable error handling here
+ENDIF.
+
+
+
+CALL FUNCTION fname
+* EXPORTING
+*   ARCHIVE_INDEX              =
+*   ARCHIVE_INDEX_TAB          =
+*   ARCHIVE_PARAMETERS         =
+*   CONTROL_PARAMETERS         =
+*   MAIL_APPL_OBJ              =
+*   MAIL_RECIPIENT             =
+*   MAIL_SENDER                =
+*   OUTPUT_OPTIONS             =
+*   USER_SETTINGS              = 'X'
+* IMPORTING
+*   DOCUMENT_OUTPUT_INFO       =
+*   JOB_OUTPUT_INFO            =
+*   JOB_OUTPUT_OPTIONS         =
+  TABLES
+    k_mblnr                    = p_mblnr
+    k_lifnr                    = p_lifnr
+* EXCEPTIONS
+*   FORMATTING_ERROR           = 1
+*   INTERNAL_ERROR             = 2
+*   SEND_ERROR                 = 3
+*   USER_CANCELED              = 4
+*   OTHERS                     = 5
+          .
+IF sy-subrc <> 0.
+* Implement suitable error handling here
+ENDIF.
+INITIALIZATION.
+  l1 = 'Choose Material Number Here -----> '.
+  l2 = 'Choose Account Number Here -----> '.
+AT SELECTION-SCREEN OUTPUT.
+  LOOP AT SCREEN.
+    IF r1 = 'X' AND screen-group1 = 'D2'.
+      screen-active = '0'.
+      MODIFY SCREEN.
+    ENDIF.
+    IF r2 = 'X' AND screen-group1 = 'D1'.
+      screen-active = '0'.
+      MODIFY SCREEN.
+    ENDIF.
+  ENDLOOP.
