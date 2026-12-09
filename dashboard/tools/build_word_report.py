@@ -15,11 +15,12 @@ doc.add_paragraph('Source: zreport_test.asprog | Review date: 2026-12-09')
 
 doc.add_heading('1. Overall Assessment', 1)
 doc.add_paragraph('The report is well structured, but it will not activate as written. The matching logic can report false matches when bank or address data is missing, and it runs database reads even when no vendors are found.')
-doc.add_paragraph('Highest-priority confirmed issue: F3, the bank check can treat missing bank data as matching.')
+doc.add_paragraph('Highest-priority confirmed issues: F2, the LFBK select can read the whole table when no vendors are found, and F3, the bank check can treat missing bank data as matching.')
 doc.add_paragraph('Quality level: Needs Improvement. Quality score: 5 / 10.')
 
 doc.add_heading('2. Findings', 1)
 findings = [
+('F2 - Bank select runs with an empty driver table', 'High | Performance / Reliability | Confirmed', 'Location: FORM process_data, SELECT on LFBK with FOR ALL ENTRIES IN @gt_lfa1 (line 79).', 'RETURN in get_data does not stop process_data. When no vendors are found, FOR ALL ENTRIES with an empty gt_lfa1 reads the entire LFBK table.', 'A run with no matching vendors can read all bank data, which is slow and exposes more data than needed.', 'Wrap the LFBK select in IF gt_lfa1 IS NOT INITIAL, or exit process_data when gt_lfa1 is initial.'),
 ('F3 - Bank check compares only one record', 'High | Reliability | Confirmed', 'Location: process_data, Bank data check.', 'Only one bank row per partner is compared, and sy-subrc is not checked.', 'Pairs with different or missing bank data can be reported as matching.', 'Compare all bank rows per partner and agree the rule for missing bank data.'),
 ('F4 - Missing addresses treated as matching', 'High | Reliability / Error Handling | Confirmed', 'Location: process_data, Address check.', 'sy-subrc is not checked. Two missing address rows remain initial and compare as equal.', 'Pairs without address data are reported as matching.', 'Check sy-subrc and agree the rule for missing addresses.'),
 ('F5 - Unused variable lv_valid', 'Low | Code Quality | Confirmed', 'Location: process_data, DATA(lv_valid).', 'The variable is assigned but never used.', 'Dead code reduces maintainability.', 'Remove lv_valid or use it consistently.'),
@@ -43,6 +44,7 @@ doc.add_paragraph("LOOP AT gt_lfa1 INTO DATA(ls_lfa1_adr) WHERE adrnr IS NOT INI
 
 doc.add_heading('4. Optimization Recommendations', 1)
 for item in [
+'Guard the LFBK select against an empty gt_lfa1 (F2).',
 'Replace SELECT * with explicit column lists (F6).',
 'Remove duplicate FOR ALL ENTRIES keys (F10).',
 'Agree the missing bank/address rules and fix F3/F4.',

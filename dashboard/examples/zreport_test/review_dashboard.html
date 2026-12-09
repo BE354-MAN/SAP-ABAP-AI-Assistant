@@ -1,41 +1,148 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ZREPORT_TEST | Review Dashboard</title>
 <style>
-:root{--navy:#071a33;--blue:#001e50;--cyan:#00b1eb;--green:#21a366;--amber:#f59e0b;--red:#dc2626;--ink:#172033;--muted:#667085;--bg:#eef3f8}
+:root{--navy:#071a33;--blue:#001e50;--cyan:#00b1eb;--ink:#172033;--muted:#667085}
 *{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:radial-gradient(circle at 90% 0,#d9eaff 0,#eef3f8 28%,#f7f9fc 70%);color:var(--ink)}
-header{height:86px;background:linear-gradient(120deg,var(--navy),#0b2f63);color:white;display:flex;align-items:center;justify-content:space-between;padding:0 34px;box-shadow:0 8px 24px #091d3626}.brand{display:flex;align-items:center;gap:18px}.vw{width:50px;height:50px;border:2px solid white;border-radius:50%;display:grid;place-items:center;font-weight:900}.sap{font-size:24px;font-weight:800}.sap span{background:#00a9e0;padding:3px 7px;border-radius:5px;margin-right:5px}.live{display:flex;align-items:center;gap:8px;background:#ffffff17;border:1px solid #ffffff26;padding:8px 12px;border-radius:999px;font-size:13px}.pulse{width:9px;height:9px;border-radius:50%;background:#4ade80;animation:pulse 2s infinite}@keyframes pulse{70%{box-shadow:0 0 0 8px #4ade8000}}
-main{max-width:1440px;margin:auto;padding:28px}.title-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:20px}.title-row h1{margin:0;font-size:29px}.title-row p{margin:5px 0 0;color:var(--muted)}.actions{display:flex;gap:10px}.btn{border:0;border-radius:8px;padding:11px 15px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:8px;cursor:pointer}.btn-primary{background:var(--cyan);color:#04243a}.btn-word{background:var(--blue);color:white}.btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px #001e5030}
-.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}.kpi,.panel{background:white;border:1px solid #e4eaf2;border-radius:12px;box-shadow:0 5px 18px #1d3e6410}.kpi{padding:18px;animation:rise .55s ease both;position:relative;overflow:hidden}.kpi:nth-child(2){animation-delay:.08s}.kpi:nth-child(3){animation-delay:.16s}.kpi:nth-child(4){animation-delay:.24s}.kpi:nth-child(5){animation-delay:.32s}@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}.kpi-label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.7px}.kpi-value{font-size:30px;font-weight:800;margin-top:7px}.kpi-note{font-size:12px;color:var(--muted);margin-top:3px}
-.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin-top:16px}.panel{padding:18px}.panel h2{margin:0 0 16px;font-size:16px}.chart{height:220px;display:flex;align-items:flex-end;justify-content:space-around;border-bottom:1px solid #dfe6ef}.bar-wrap{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px}.bar{width:54px;border-radius:8px 8px 2px 2px}.bar.high{height:50%;background:linear-gradient(#ef4444,#dc2626)}.bar.medium{height:25%;background:linear-gradient(#fbbf24,#f59e0b)}.bar.low{height:50%;background:linear-gradient(#4ade80,#21a366)}.bar-label{font-size:12px;color:var(--muted)}
-.donut-row{display:flex;align-items:center;gap:24px}.donut{width:150px;height:150px;border-radius:50%;background:conic-gradient(#ef4444 0 25%,#f59e0b 25% 50%,#21a366 50% 100%);display:grid;place-items:center}.donut:after{content:"8";width:92px;height:92px;border-radius:50%;background:white;display:grid;place-items:center;font-size:28px;font-weight:800}.legend{display:grid;gap:10px;font-size:13px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}.dot.high{background:#ef4444}.dot.medium{background:#f59e0b}.dot.low{background:#21a366}
-.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.filters{display:flex;gap:8px}select{border:1px solid #d6dee9;border-radius:7px;padding:8px;background:white}.finding{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:center;border-bottom:1px solid #edf0f4;padding:12px 4px}.finding.hide{display:none}.finding h3{font-size:14px;margin:0}.finding p{font-size:12px;color:var(--muted);margin:4px 0 0}.sev{border-radius:999px;padding:5px 9px;text-align:center;font-size:11px;font-weight:800}.sev-high{background:#fee2e2;color:#b91c1c}.sev-medium{background:#fff7df;color:#a15c00}.sev-low{background:#dcfce7;color:#166534}.status{font-size:11px;border:1px solid #dbe2ec;border-radius:999px;padding:5px 8px;color:#536177}
-.report-card{margin-top:16px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(100deg,#081f40,#123c76);color:white;border-radius:12px;padding:18px 20px}.report-card h2{margin:0 0 4px}.report-card p{margin:0;color:#bfd0e8;font-size:13px}footer{text-align:center;color:#8290a3;font-size:11px;padding:20px}
-@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.title-row{align-items:flex-start;gap:14px}.actions{flex-direction:column}.live{display:none}}
+header{height:86px;background:linear-gradient(120deg,var(--navy),#0b2f63);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 34px;box-shadow:0 8px 24px #091d3626}
+.brand{display:flex;align-items:center;gap:18px}.vw{width:50px;height:50px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font-weight:900}.sap{font-size:24px;font-weight:800}.sap span{background:#00a9e0;padding:3px 7px;border-radius:5px;margin-right:5px}
+.live{display:flex;align-items:center;gap:8px;background:#ffffff17;border:1px solid #ffffff26;padding:8px 12px;border-radius:999px;font-size:13px}.pulse{width:9px;height:9px;border-radius:50%;background:#4ade80;animation:pulse 2s infinite}@keyframes pulse{70%{box-shadow:0 0 0 8px #4ade8000}}
+main{max-width:1440px;margin:auto;padding:28px}.title-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:20px}.title-row h1{margin:0;font-size:29px}.title-row p{margin:5px 0 0;color:var(--muted)}
+.actions{display:flex;gap:10px}.btn{border:0;border-radius:8px;padding:11px 15px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px}.btn-primary{background:var(--cyan);color:#04243a}.btn-word{background:var(--blue);color:#fff}.btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px #001e5030}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}.kpi,.panel{background:#fff;border:1px solid #e4eaf2;border-radius:12px;box-shadow:0 5px 18px #1d3e6410}.kpi{padding:18px;animation:rise .55s ease both}.kpi:nth-child(2){animation-delay:.08s}.kpi:nth-child(3){animation-delay:.16s}.kpi:nth-child(4){animation-delay:.24s}.kpi:nth-child(5){animation-delay:.32s}@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.kpi-label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.7px}.kpi-value{font-size:30px;font-weight:800;margin-top:7px}.kpi-note{font-size:12px;color:var(--muted);margin-top:3px}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin-top:16px}.panel{padding:18px}.panel h2{margin:0 0 16px;font-size:16px}
+.chart{height:220px;display:flex;align-items:flex-end;justify-content:space-around;border-bottom:1px solid #dfe6ef}.bar-wrap{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px}.bar{width:54px;border-radius:8px 8px 2px 2px;animation:grow .8s ease both;transform-origin:bottom}@keyframes grow{from{transform:scaleY(0)}}
+.bar.high{background:linear-gradient(#ef4444,#dc2626)}.bar.medium{background:linear-gradient(#fbbf24,#f59e0b)}.bar.low{background:linear-gradient(#4ade80,#21a366)}.bar-label{font-size:12px;color:var(--muted)}
+.donut-row{display:flex;align-items:center;gap:24px}.donut{width:150px;height:150px;border-radius:50%;background:conic-gradient(#ef4444 0 33%,#f59e0b 33% 55%,#21a366 55% 100%);display:grid;place-items:center}.donut:after{content:"9";width:92px;height:92px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:28px;font-weight:800}
+.legend{display:grid;gap:10px;font-size:13px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}.dot.high{background:#ef4444}.dot.medium{background:#f59e0b}.dot.low{background:#21a366}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap}.filters{display:flex;gap:8px}select,.toolbar button{border:1px solid #d6dee9;border-radius:7px;padding:8px;background:#fff;font-size:13px;cursor:pointer}
+.finding{border:1px solid #edf0f4;border-radius:10px;margin:8px 0;overflow:hidden;transition:box-shadow .2s}.finding[open]{box-shadow:0 6px 18px #1d3e6414}.finding.hide{display:none}
+summary{display:grid;grid-template-columns:76px 1fr auto 20px;gap:12px;align-items:center;padding:12px 14px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary:hover{background:#f7f9fc}
+.ftitle{font-size:14px}.ftitle small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.chev{color:var(--muted);transition:transform .2s}.finding[open] .chev{transform:rotate(180deg)}
+.sev{border-radius:999px;padding:5px 9px;text-align:center;font-size:11px;font-weight:800;text-transform:uppercase}.sev-high{background:#fee2e2;color:#b91c1c}.sev-medium{background:#fff7df;color:#a15c00}.sev-low{background:#dcfce7;color:#166534}.status{font-size:11px;border:1px solid #dbe2ec;border-radius:999px;padding:5px 8px;color:#536177}
+.fbody{padding:4px 16px 16px;border-top:1px solid #edf0f4;animation:rise .3s ease both}.fbody p{font-size:13px;color:#344054;line-height:1.5}
+.code-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:10px 0 6px}.code-label.fix{color:#15803d}
+pre.code{margin:0;background:#0d1b2e;color:#dbe7f5;border-radius:8px;padding:12px 14px;font:12.5px/1.6 Consolas,"Courier New",monospace;overflow-x:auto;border-left:4px solid #ef4444}pre.fix-code{border-left-color:#21a366;background:#0f2a1d}
+.ln{display:inline-block;width:34px;color:#5b7290;user-select:none}
+.report-card{margin-top:16px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(100deg,#081f40,#123c76);color:#fff;border-radius:12px;padding:18px 20px}.report-card h2{margin:0 0 4px}.report-card p{margin:0;color:#bfd0e8;font-size:13px}.report-card .btn-word{background:#fff;color:var(--blue)}
+footer{text-align:center;color:#8290a3;font-size:11px;padding:20px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.title-row{flex-direction:column;align-items:flex-start;gap:14px}.live{display:none}summary{grid-template-columns:64px 1fr 20px}summary .status{display:none}}
 </style></head>
 <body>
 <header><div class="brand"><div class="vw">VW</div><div><div style="font-size:12px;opacity:.75">SAP ABAP AI Assistant</div><div class="sap"><span>SAP</span> Code Review</div></div></div><div class="live"><i class="pulse"></i><b>LIVE</b><span id="clock"></span></div></header>
 <main>
-<div class="title-row"><div><h1>ZREPORT_TEST Review</h1><p>Vendor-customer master data validation · 9 December 2026</p></div><div class="actions"><button class="btn btn-primary" onclick="location.reload()">↻ Refresh</button><a class="btn btn-word" href="ZREPORT_TEST_review_report.docx" download>↓ Download Word Report</a></div></div>
-<section class="kpis"><article class="kpi"><div class="kpi-label">Quality score</div><div class="kpi-value">5 / 10</div><div class="kpi-note">Needs Improvement</div></article><article class="kpi"><div class="kpi-label">Total findings</div><div class="kpi-value">8</div><div class="kpi-note">Evidence-based review</div></article><article class="kpi"><div class="kpi-label">Confirmed</div><div class="kpi-value">6</div><div class="kpi-note">Visible in source</div></article><article class="kpi"><div class="kpi-label">Potential risk</div><div class="kpi-value">2</div><div class="kpi-note">Context required</div></article><article class="kpi"><div class="kpi-label">High priority</div><div class="kpi-value">2</div><div class="kpi-note">Reliability findings</div></article></section>
-<div class="grid"><section class="panel"><h2>Findings by severity</h2><div class="chart"><div class="bar-wrap"><div class="bar high"></div><div class="bar-label">High · 2</div></div><div class="bar-wrap"><div class="bar medium"></div><div class="bar-label">Medium · 2</div></div><div class="bar-wrap"><div class="bar low"></div><div class="bar-label">Low · 4</div></div></div></section><section class="panel"><h2>Finding mix</h2><div class="donut-row"><div class="donut"></div><div class="legend"><div><i class="dot high"></i>High 25%</div><div><i class="dot medium"></i>Medium 25%</div><div><i class="dot low"></i>Low 50%</div></div></div></section></div>
-<section class="panel" style="margin-top:16px"><div class="toolbar"><h2 style="margin:0">Review findings</h2><div class="filters"><select id="sev" onchange="filterFindings()"><option value="">All severity</option><option>High</option><option>Medium</option><option>Low</option></select><select id="status" onchange="filterFindings()"><option value="">All status</option><option>Confirmed</option><option>Potential risk</option></select></div></div>
-<div class="finding" data-sev="High" data-status="Confirmed"><div class="sev sev-high">High</div><div><h3>F3 — Bank check compares only one record</h3><p>Only one bank row is compared and missing bank data can pass.</p></div><div class="status">Confirmed</div></div>
-<div class="finding" data-sev="High" data-status="Confirmed"><div class="sev sev-high">High</div><div><h3>F4 — Missing addresses treated as matching</h3><p>Blank address work areas compare as equal without checking sy-subrc.</p></div><div class="status">Confirmed</div></div>
-<div class="finding" data-sev="Medium" data-status="Confirmed"><div class="sev sev-medium">Medium</div><div><h3>F6 — SELECT * on all tables</h3><p>Unneeded columns are read from LFA1, KNA1, ADRC, LFBK and KNBK.</p></div><div class="status">Confirmed</div></div>
-<div class="finding" data-sev="Medium" data-status="Potential risk"><div class="sev sev-medium">Medium</div><div><h3>F7 — Unrestricted selection and no authorization check</h3><p>Master data may be read without the required authority objects.</p></div><div class="status">Potential risk</div></div>
-<div class="finding" data-sev="Low" data-status="Confirmed"><div class="sev sev-low">Low</div><div><h3>F5 — Unused lv_valid</h3><p>The variable is assigned but never read.</p></div><div class="status">Confirmed</div></div>
-<div class="finding" data-sev="Low" data-status="Confirmed"><div class="sev sev-low">Low</div><div><h3>F8 — Hard-coded texts</h3><p>User-facing text is hard-coded and not translation-ready.</p></div><div class="status">Confirmed</div></div>
-<div class="finding" data-sev="Low" data-status="Confirmed"><div class="sev sev-low">Low</div><div><h3>F9 — Naming and legacy declarations</h3><p>TABLES and inconsistent prefixes reduce maintainability.</p></div><div class="status">Confirmed</div></div>
-<div class="finding" data-sev="Low" data-status="Potential risk"><div class="sev sev-low">Low</div><div><h3>F10 — Duplicate range values</h3><p>Shared customer or address values may cause unnecessary database work.</p></div><div class="status">Potential risk</div></div>
+<div class="title-row"><div><h1>ZREPORT_TEST Review</h1><p>Vendor-customer master data validation &middot; Reviewed 9 December 2026 &middot; Page loaded <span id="loaded"></span></p></div><div class="actions"><button class="btn btn-primary" onclick="location.reload()">&#8635; Refresh</button><a class="btn btn-word" href="ZREPORT_TEST_review_report.docx" download>&#8595; Download Word Report</a></div></div>
+<section class="kpis">
+<article class="kpi"><div class="kpi-label">Quality score</div><div class="kpi-value">5 / 10</div><div class="kpi-note">Needs Improvement</div></article>
+<article class="kpi"><div class="kpi-label">Total findings</div><div class="kpi-value">9</div><div class="kpi-note">Evidence-based review</div></article>
+<article class="kpi"><div class="kpi-label">Confirmed</div><div class="kpi-value">7</div><div class="kpi-note">Visible in source</div></article>
+<article class="kpi"><div class="kpi-label">Potential risk</div><div class="kpi-value">2</div><div class="kpi-note">Context required</div></article>
+<article class="kpi"><div class="kpi-label">High priority</div><div class="kpi-value">3</div><div class="kpi-note">Fix first</div></article>
 </section>
-<section class="report-card"><div><h2>Word Review Report</h2><p>Download findings, recommendations and test cases.</p></div><a class="btn btn-word" href="ZREPORT_TEST_review_report.docx" download>↓ Download .DOCX</a></section>
+<div class="grid">
+<section class="panel"><h2>Findings by severity</h2><div class="chart">
+<div class="bar-wrap"><div class="bar high" style="height:60%"></div><div class="bar-label">High &middot; 3</div></div>
+<div class="bar-wrap"><div class="bar medium" style="height:40%"></div><div class="bar-label">Medium &middot; 2</div></div>
+<div class="bar-wrap"><div class="bar low" style="height:80%"></div><div class="bar-label">Low &middot; 4</div></div>
+</div></section>
+<section class="panel"><h2>Finding mix</h2><div class="donut-row"><div class="donut"></div><div class="legend"><div><i class="dot high"></i>High 33%</div><div><i class="dot medium"></i>Medium 22%</div><div><i class="dot low"></i>Low 44%</div></div></div></section>
+</div>
+<section class="panel" style="margin-top:16px"><div class="toolbar"><h2 style="margin:0">Review findings <small style="font-weight:400;color:var(--muted)">&middot; click a finding to see the code</small></h2><div class="filters"><select id="sev" onchange="filterFindings()"><option value="">All severity</option><option>High</option><option>Medium</option><option>Low</option></select><select id="status" onchange="filterFindings()"><option value="">All status</option><option>Confirmed</option><option>Potential risk</option></select><button onclick="toggleAll(true)">Expand all</button><button onclick="toggleAll(false)">Collapse all</button></div></div>
+<details class="finding" data-sev="High" data-status="Confirmed">
+<summary><span class="sev sev-high">High</span><span class="ftitle"><b>F2</b> &mdash; Bank select runs with an empty driver table<small>Performance / Reliability &middot; FORM process_data</small></span><span class="status">Confirmed</span><span class="chev">&#9662;</span></summary>
+<div class="fbody"><p>RETURN in get_data does not stop process_data. When no vendors are found, FOR ALL ENTRIES with an empty gt_lfa1 reads the entire LFBK table.</p>
+<div class="code-label">Source &middot; zreport_test.asprog, from line 79</div><pre class="code"><span class="ln">79</span>SELECT * FROM lfbk
+<span class="ln">80</span>  FOR ALL ENTRIES IN @gt_lfa1
+<span class="ln">81</span>  WHERE lifnr = @gt_lfa1-lifnr
+<span class="ln">82</span>  INTO TABLE @gt_lfbk.
+<span class="ln">83</span>SORT gt_lfbk BY lifnr.</pre><div class="code-label fix">Suggested fix</div><pre class="code fix-code">IF gt_lfa1 IS NOT INITIAL.
+  SELECT * FROM lfbk
+    FOR ALL ENTRIES IN @gt_lfa1
+    WHERE lifnr = @gt_lfa1-lifnr
+    INTO TABLE @gt_lfbk.
+  SORT gt_lfbk BY lifnr.
+ENDIF.</pre></div>
+</details>
+<details class="finding" data-sev="High" data-status="Confirmed">
+<summary><span class="sev sev-high">High</span><span class="ftitle"><b>F3</b> &mdash; Bank check compares only one record<small>Reliability &middot; FORM process_data, bank data check</small></span><span class="status">Confirmed</span><span class="chev">&#9662;</span></summary>
+<div class="fbody"><p>Only the first bank row per partner is compared, and sy-subrc is not checked. If neither partner has bank data, both work areas are blank and the pair passes.</p>
+<div class="code-label">Source &middot; zreport_test.asprog, from line 135</div><pre class="code"><span class="ln">135</span>READ TABLE gt_lfbk INTO DATA(ls_lfbk)
+<span class="ln">136</span>  WITH KEY lifnr = gs_lfa1-lifnr BINARY SEARCH.
+<span class="ln">137</span>READ TABLE gt_knbk INTO DATA(ls_knbk)
+<span class="ln">138</span>  WITH KEY kunnr = gs_kna1-kunnr BINARY SEARCH.
+<span class="ln">139</span>
+<span class="ln">140</span>IF ls_lfbk-bankn &lt;&gt; ls_knbk-bankn OR
+<span class="ln">141</span>   ls_lfbk-bankl &lt;&gt; ls_knbk-bankl OR
+<span class="ln">142</span>   ls_lfbk-banks &lt;&gt; ls_knbk-banks.
+<span class="ln">143</span>  CONTINUE.  &quot; Skip bank data mismatches
+<span class="ln">144</span>ENDIF.</pre></div>
+</details>
+<details class="finding" data-sev="High" data-status="Confirmed">
+<summary><span class="sev sev-high">High</span><span class="ftitle"><b>F4</b> &mdash; Missing addresses treated as matching<small>Reliability / Error Handling &middot; FORM process_data, address check</small></span><span class="status">Confirmed</span><span class="chev">&#9662;</span></summary>
+<div class="fbody"><p>sy-subrc is not checked after the address reads. Two missing addresses leave both work areas blank, so the comparison passes.</p>
+<div class="code-label">Source &middot; zreport_test.asprog, from line 118</div><pre class="code"><span class="ln">118</span>IF gs_lfa1-adrnr IS NOT INITIAL.
+<span class="ln">119</span>  READ TABLE gt_adrc INTO ls_adr_v
+<span class="ln">120</span>    WITH KEY addrnumber = gs_lfa1-adrnr BINARY SEARCH.
+<span class="ln">121</span>ENDIF.
+<span class="ln">122</span>IF gs_kna1-adrnr IS NOT INITIAL.
+<span class="ln">123</span>  READ TABLE gt_adrc INTO ls_adr_c
+<span class="ln">124</span>    WITH KEY addrnumber = gs_kna1-adrnr BINARY SEARCH.
+<span class="ln">125</span>ENDIF.</pre><div class="code-label fix">Suggested fix</div><pre class="code fix-code">READ TABLE gt_adrc INTO ls_adr_v
+  WITH KEY addrnumber = gs_lfa1-adrnr BINARY SEARCH.
+IF sy-subrc &lt;&gt; 0.
+  CONTINUE.  &quot; Rule for missing addresses to be agreed
+ENDIF.</pre></div>
+</details>
+<details class="finding" data-sev="Medium" data-status="Confirmed">
+<summary><span class="sev sev-medium">Medium</span><span class="ftitle"><b>F6</b> &mdash; SELECT * on all tables<small>Performance &middot; FORM get_data and FORM process_data</small></span><span class="status">Confirmed</span><span class="chev">&#9662;</span></summary>
+<div class="fbody"><p>Every column of LFA1, KNA1, ADRC, LFBK and KNBK is read, although only a few fields are used.</p>
+<div class="code-label">Source &middot; zreport_test.asprog, from line 30</div><pre class="code"><span class="ln">30</span>SELECT * FROM lfa1
+<span class="ln">31</span>  WHERE lifnr IN @so_lifnr
+<span class="ln">32</span>  INTO TABLE @gt_lfa1.</pre></div>
+</details>
+<details class="finding" data-sev="Medium" data-status="Potential risk">
+<summary><span class="sev sev-medium">Medium</span><span class="ftitle"><b>F7</b> &mdash; Unrestricted selection and no authorization check<small>Security &middot; Selection screen; data reads in get_data and process_data</small></span><span class="status">Potential risk</span><span class="chev">&#9662;</span></summary>
+<div class="fbody"><p>An empty so_lifnr reads all vendors, and bank and address data are read without AUTHORITY-CHECK. The required authorization objects depend on the system.</p>
+<div class="code-label">Source &middot; zreport_test.asprog, from line 13</div><pre class="code"><span class="ln">13</span>SELECT-OPTIONS: so_lifnr FOR lfa1-lifnr.</pre></div>
+</details>
+<details class="finding" data-sev="Low" data-status="Confirmed">
+<summary><span class="sev sev-low">Low</span><span class="ftitle"><b>F5</b> &mdash; Unused variable lv_valid<small>Code Quality &middot; FORM process_data</small></span><span class="status">Confirmed</span><span class="chev">&#9662;</span></summary>
+<div class="fbody"><p>The variable is assigned but never read.</p>
+<div class="code-label">Source &middot; zreport_test.asprog, from line 96</div><pre class="code"><span class="ln">96</span>DATA(lv_valid) = abap_true.</pre></div>
+</details>
+<details class="finding" data-sev="Low" data-status="Confirmed">
+<summary><span class="sev sev-low">Low</span><span class="ftitle"><b>F8</b> &mdash; Hard-coded texts<small>Best Practices &middot; FORM get_data; FORM process_data</small></span><span class="status">Confirmed</span><span class="chev">&#9662;</span></summary>
+<div class="fbody"><p>User-facing texts are literals, not text symbols or a message class. &#x27;All Data Matched &#x27; has a trailing space.</p>
+<div class="code-label">Source &middot; zreport_test.asprog, from line 35</div><pre class="code"><span class="ln">35</span>MESSAGE &#x27;No vendors found&#x27; TYPE &#x27;I&#x27; DISPLAY LIKE &#x27;E&#x27;.
+<span class="ln"></span>...
+<span class="ln">37</span>gs_result-message = &#x27;All Data Matched &#x27;.</pre></div>
+</details>
+<details class="finding" data-sev="Low" data-status="Confirmed">
+<summary><span class="sev sev-low">Low</span><span class="ftitle"><b>F9</b> &mdash; Naming and legacy declarations<small>Code Quality &middot; Program header; FORM process_data</small></span><span class="status">Confirmed</span><span class="chev">&#9662;</span></summary>
+<div class="fbody"><p>The legacy TABLES statement is used, and the same row type uses both ls_ and gs_ prefixes.</p>
+<div class="code-label">Source &middot; zreport_test.asprog, from line 2</div><pre class="code"><span class="ln">2</span>TABLES: lfa1, kna1.
+<span class="ln"></span>...
+<span class="ln">4</span>LOOP AT gt_lfa1 INTO DATA(ls_lfa1) WHERE kunnr IS NOT INITIAL.
+<span class="ln"></span>...
+<span class="ln">6</span>LOOP AT gt_lfa1 INTO DATA(gs_lfa1).</pre></div>
+</details>
+<details class="finding" data-sev="Low" data-status="Potential risk">
+<summary><span class="sev sev-low">Low</span><span class="ftitle"><b>F10</b> &mdash; Duplicate range values<small>Performance &middot; FORM process_data</small></span><span class="status">Potential risk</span><span class="chev">&#9662;</span></summary>
+<div class="fbody"><p>Vendors that share a customer or address add duplicate values before the FOR ALL ENTRIES selects.</p>
+<div class="code-label">Source &middot; zreport_test.asprog, from line 48</div><pre class="code"><span class="ln">48</span>LOOP AT gt_lfa1 INTO DATA(ls_lfa1) WHERE kunnr IS NOT INITIAL.
+<span class="ln">49</span>  INSERT VALUE #( sign = &#x27;I&#x27; option = &#x27;EQ&#x27; low = ls_lfa1-kunnr ) INTO TABLE gt_kunnr.
+<span class="ln">50</span>ENDLOOP.</pre></div>
+</details>
+</section>
+<section class="report-card"><div><h2>Word Review Report</h2><p>Download the full findings, recommendations and test cases.</p></div><a class="btn btn-word" href="ZREPORT_TEST_review_report.docx" download>&#8595; Download .DOCX</a></section>
 </main>
-<footer>VW · SAP ABAP AI Assistant · ZREPORT_TEST</footer>
+<footer>VW &middot; SAP ABAP AI Assistant &middot; ZREPORT_TEST</footer>
 <script>
-function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}updateClock();setInterval(updateClock,1000);
-function filterFindings(){const s=document.getElementById('sev').value;const st=document.getElementById('status').value;document.querySelectorAll('.finding').forEach(e=>e.classList.toggle('hide',!!s&&e.dataset.sev!==s||!!st&&e.dataset.status!==st))}
+function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+updateClock();setInterval(updateClock,1000);
+document.getElementById('loaded').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+function filterFindings(){const s=document.getElementById('sev').value,st=document.getElementById('status').value;document.querySelectorAll('.finding').forEach(e=>e.classList.toggle('hide',(!!s&&e.dataset.sev!==s)||(!!st&&e.dataset.status!==st)))}
+function toggleAll(open){document.querySelectorAll('.finding:not(.hide)').forEach(e=>e.open=open)}
 </script>
 </body></html>

@@ -24,4 +24,14 @@ The Word report needs Python 3 and python-docx:
     python dashboard/tools/build_word_report.py
     python dashboard/tools/build_dashboard.py
 
-The "LIVE" badge shows the current time; the dashboard content is a snapshot of the review. Use Refresh after a new review regenerates the file.
+Each finding on the dashboard can be expanded to show the source code snippet with line numbers and, where useful, a suggested fix.
+
+### Updating the dashboard
+
+The review does not run automatically when the ABAP code changes. The dashboard is a snapshot of the last review:
+
+1. Change the ABAP code.
+2. Run /review again in Copilot Chat. This regenerates `review_dashboard.html` and the Word report.
+3. Click Refresh on the dashboard (or reload the browser tab) to load the new results.
+
+The "LIVE" badge only shows the current time. Refresh reloads the latest generated file; it does not start a new review.
