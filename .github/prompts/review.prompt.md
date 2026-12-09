@@ -25,44 +25,57 @@ Review the currently selected ABAP code or active editor file.
 
 ## Output format
 
-Use this exact structure:
+Use this professional, section-based structure:
 
 ### 1. Overall Assessment
 
-Give a short, direct summary of the code quality and the highest-priority risks.
+Start with a short executive summary containing:
+- A single-sentence description of the overall code quality.
+- The highest-priority confirmed issue.
+- The final quality level, such as Excellent, Good, Needs Improvement, or Poor.
 
 ### 2. Findings
 
-Present all findings in one compact Markdown table. Do not use bullet lists for findings.
+Present findings as clearly separated numbered sections. Do not use Markdown tables, and do not place findings in one long paragraph.
 
-| Finding ID | Severity | Category | Code location | Problem | Why it matters | Recommended solution |
-|---|---|---|---|---|---|---|
-| F1 | High / Medium / Low | Category | File and line or method | Evidence-based issue description | Impact | Specific correction |
+For each finding, use this exact layout:
+
+#### F1 — [Short descriptive title]
+
+- **Severity:** Critical / High / Medium / Low
+- **Category:** Code Quality / Performance / Security / Error Handling / Reliability / Best Practices
+- **Location:** Exact file, line range, function, or method
+- **Status:** Confirmed / Potential risk
+- **Problem:** A concise description supported by evidence from the supplied code.
+- **Why it matters:** The direct effect on correctness, performance, security, maintainability, or reliability.
+- **Recommended solution:** One or more specific and actionable steps.
 
 Rules for findings:
-- Use at least one row per confirmed issue.
-- Use `Potential risk` in the Problem column instead of asserting uncertainty as fact.
-- Keep each table cell concise and actionable.
-- Include the exact file and line or method as the Code location.
+- Use one finding block per issue.
+- List Critical and High findings first, followed by Medium and Low findings.
+- Keep each section brief and scannable.
+- Use `Potential risk` for assumptions or missing context; do not present uncertainty as fact.
+- Include exact code locations whenever available.
 - Do not invent issues without evidence from the supplied code.
-- Clearly distinguish confirmed issues from potential risks.
-- Prioritize critical, high, and medium findings before low findings.
+- Do not use Markdown tables.
 
 ### 3. Corrected Code Snippets
 
-Include corrected snippets only when useful. Preserve existing functionality.
+Include corrected snippets only when they clarify the recommended solution. Preserve existing functionality and explain briefly why the change is needed.
 
 ### 4. Optimization Recommendations
 
-Provide concise, prioritized recommendations.
+List prioritized, actionable recommendations using numbered bullets.
 
 ### 5. Suggested Test Cases
 
-Use a concise bulleted list of test scenarios.
+List concise test scenarios using numbered bullets.
 
 ### 6. Final Verdict
 
-Give a final quality score out of 10 and a short justification.
+Provide:
+- **Quality score:** X / 10
+- **Summary:** A short, professional explanation of the main strengths and remaining concerns.
 
 Important:
 - Preserve existing business logic.
