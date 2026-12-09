@@ -1,0 +1,171 @@
+{
+  "report": { "name": "ZREPORT_TEST", "source": "zreport_test.asprog", "date": "2026-12-09", "objectType": "ABAP Report" },
+  "score": 5,
+  "overall": {
+    "assessment": "Readable, well-structured report that avoids SELECTs in loops, but contains correctness defects in the bank comparison and an unguarded FOR ALL ENTRIES that can read the whole LFBK table.",
+    "highestPriority": "F1 - SELECT ... FOR ALL ENTRIES IN gt_lfa1 (LFBK) runs even when gt_lfa1 is empty, because RETURN in GET_DATA does not stop the program flow.",
+    "qualityLevel": "Needs Improvement"
+  },
+  "findings": [
+    {
+      "id": "F1", "severity": "High", "category": "Performance", "status": "Confirmed",
+      "title": "Unguarded FOR ALL ENTRIES on GT_LFA1 / program flow not stopped",
+      "location": "Lines 21-24 (START-OF-SELECTION), 34-37 (FORM get_data), 78-83 (FORM process_data)",
+      "problem": "RETURN only exits FORM get_data; PROCESS_DATA still runs. The LFBK SELECT has no IS NOT INITIAL guard, so with an empty driver table FOR ALL ENTRIES ignores the WHERE clause and reads all of LFBK.",
+      "why": "Full table read of vendor bank data (runtime, memory, possible short dump) and a second, confusing 'No fully matching ...' message.",
+      "solution": "Stop processing in START-OF-SELECTION when gt_lfa1 is empty and wrap the LFBK SELECT in IF gt_lfa1 IS NOT INITIAL.",
+      "riskCode": "START-OF-SELECTION.\n  PERFORM get_data.\n  PERFORM process_data.\n  PERFORM display_results.\n...\n  IF gt_lfa1 IS INITIAL.\n    MESSAGE 'No vendors found' TYPE 'I' DISPLAY LIKE 'E'.\n    RETURN.\n  ENDIF.\n...\n  \" Get bank data\n  SELECT * FROM lfbk\n    FOR ALL ENTRIES IN @gt_lfa1\n    WHERE lifnr = @gt_lfa1-lifnr\n    INTO TABLE @gt_lfbk.\n  SORT gt_lfbk BY lifnr.",
+      "fixCode": "START-OF-SELECTION.\n  PERFORM get_data.\n  IF gt_lfa1 IS INITIAL.\n    RETURN.          \" message already shown in GET_DATA\n  ENDIF.\n  PERFORM process_data.\n  PERFORM display_results.\n...\n  \" Get bank data - guard the FAE driver table\n  IF gt_lfa1 IS NOT INITIAL.\n    SELECT * FROM lfbk\n      FOR ALL ENTRIES IN @gt_lfa1\n      WHERE lifnr = @gt_lfa1-lifnr\n      INTO TABLE @gt_lfbk.\n    SORT gt_lfbk BY lifnr.\n  ENDIF."
+    },
+    {
+      "id": "F2", "severity": "High", "category": "Reliability", "status": "Confirmed",
+      "title": "Stale bank work areas - READ TABLE result not checked",
+      "location": "Lines 134-144 (FORM process_data, bank data check)",
+      "problem": "ls_lfbk / ls_knbk are declared inline by READ TABLE and never cleared. When a READ fails, the work area keeps the previous vendor's / customer's values; sy-subrc is not evaluated.",
+      "why": "The bank comparison uses data of a different partner, producing false 'All Data Matched' results or wrongly skipped pairs.",
+      "solution": "Initialise both work areas in every loop pass (same pattern as ls_adr_v / ls_adr_c) before the READ statements.",
+      "riskCode": "    \" Bank data check\n    READ TABLE gt_lfbk INTO DATA(ls_lfbk)\n      WITH KEY lifnr = gs_lfa1-lifnr BINARY SEARCH.\n    READ TABLE gt_knbk INTO DATA(ls_knbk)\n      WITH KEY kunnr = gs_kna1-kunnr BINARY SEARCH.\n\n    IF ls_lfbk-bankn <> ls_knbk-bankn OR\n       ls_lfbk-bankl <> ls_knbk-bankl OR\n       ls_lfbk-banks <> ls_knbk-banks.\n      CONTINUE.  \" Skip bank data mismatches\n    ENDIF.",
+      "fixCode": "    \" Bank data check - start every pass with empty work areas\n    DATA(ls_lfbk) = VALUE lfbk( ).\n    DATA(ls_knbk) = VALUE knbk( ).\n    READ TABLE gt_lfbk INTO ls_lfbk\n      WITH KEY lifnr = gs_lfa1-lifnr BINARY SEARCH.\n    READ TABLE gt_knbk INTO ls_knbk\n      WITH KEY kunnr = gs_kna1-kunnr BINARY SEARCH.\n\n    IF ls_lfbk-bankn <> ls_knbk-bankn OR\n       ls_lfbk-bankl <> ls_knbk-bankl OR\n       ls_lfbk-banks <> ls_knbk-banks.\n      CONTINUE.  \" Skip bank data mismatches\n    ENDIF."
+    },
+    {
+      "id": "F3", "severity": "Medium", "category": "Reliability", "status": "Potential risk",
+      "title": "Only the first bank account per partner is compared",
+      "location": "Lines 83, 90, 135-138",
+      "problem": "LFBK/KNBK can hold several bank accounts per partner (key includes BANKS, BANKL, BANKN). The SORT is only by partner, so the row returned by BINARY SEARCH is arbitrary.",
+      "why": "Pairs with identical bank sets in different order can be rejected; pairs with differing additional accounts can be accepted.",
+      "solution": "Confirm the business rule. If all accounts must match, sort by the full key and compare the complete bank sets.",
+      "riskCode": "  SORT gt_lfbk BY lifnr.\n...\n    SORT gt_knbk BY kunnr.\n...\n    READ TABLE gt_lfbk INTO DATA(ls_lfbk)\n      WITH KEY lifnr = gs_lfa1-lifnr BINARY SEARCH.\n    READ TABLE gt_knbk INTO DATA(ls_knbk)\n      WITH KEY kunnr = gs_kna1-kunnr BINARY SEARCH.",
+      "fixCode": "\" Types (top of program)\nTYPES: BEGIN OF ty_bank,\n         banks TYPE lfbk-banks,\n         bankl TYPE lfbk-bankl,\n         bankn TYPE lfbk-bankn,\n       END OF ty_bank,\n       ty_t_bank TYPE STANDARD TABLE OF ty_bank WITH EMPTY KEY.\n\n\" After the SELECTs - same order on both sides\n  SORT gt_lfbk BY lifnr banks bankl bankn.\n  SORT gt_knbk BY kunnr banks bankl bankn.\n\n\" Inside LOOP AT gt_lfa1 - compare complete bank sets\n    DATA(lt_bank_v) = VALUE ty_t_bank(\n      FOR ls_bv IN gt_lfbk WHERE ( lifnr = gs_lfa1-lifnr )\n      ( banks = ls_bv-banks bankl = ls_bv-bankl bankn = ls_bv-bankn ) ).\n    DATA(lt_bank_c) = VALUE ty_t_bank(\n      FOR ls_bc IN gt_knbk WHERE ( kunnr = gs_kna1-kunnr )\n      ( banks = ls_bc-banks bankl = ls_bc-bankl bankn = ls_bc-bankn ) ).\n    IF lt_bank_v <> lt_bank_c.\n      CONTINUE.  \" Skip bank data mismatches\n    ENDIF."
+    },
+    {
+      "id": "F4", "severity": "Medium", "category": "Reliability", "status": "Potential risk",
+      "title": "Missing data on both sides treated as a match",
+      "location": "Lines 115-132 (address), 140-144 (bank), 147-150 (tax)",
+      "problem": "If neither vendor nor customer has an address/bank/tax record, the initial values compare equal and the check passes.",
+      "why": "'All Data Matched' may be reported for incomplete master data.",
+      "solution": "Clarify the requirement. If a record must exist, treat a missing record as a mismatch using sy-subrc flags (example shown for the address).",
+      "riskCode": "    DATA(ls_adr_v) = VALUE adrc( ).\n    DATA(ls_adr_c) = VALUE adrc( ).\n    IF gs_lfa1-adrnr IS NOT INITIAL.\n      READ TABLE gt_adrc INTO ls_adr_v\n        WITH KEY addrnumber = gs_lfa1-adrnr BINARY SEARCH.\n    ENDIF.\n    IF gs_kna1-adrnr IS NOT INITIAL.\n      READ TABLE gt_adrc INTO ls_adr_c\n        WITH KEY addrnumber = gs_kna1-adrnr BINARY SEARCH.\n    ENDIF.\n\n    IF ls_adr_v-name1   <> ls_adr_c-name1 OR\n       ls_adr_v-city1   <> ls_adr_c-city1 OR\n       ls_adr_v-region  <> ls_adr_c-region OR\n       ls_adr_v-post_code1 <> ls_adr_c-post_code1.\n      CONTINUE.  \" Skip address mismatches\n    ENDIF.",
+      "fixCode": "    \" Only if the business requires both addresses to exist\n    DATA(ls_adr_v) = VALUE adrc( ).\n    DATA(ls_adr_c) = VALUE adrc( ).\n    DATA(lv_adr_v_found) = abap_false.\n    DATA(lv_adr_c_found) = abap_false.\n    IF gs_lfa1-adrnr IS NOT INITIAL.\n      READ TABLE gt_adrc INTO ls_adr_v\n        WITH KEY addrnumber = gs_lfa1-adrnr BINARY SEARCH.\n      lv_adr_v_found = xsdbool( sy-subrc = 0 ).\n    ENDIF.\n    IF gs_kna1-adrnr IS NOT INITIAL.\n      READ TABLE gt_adrc INTO ls_adr_c\n        WITH KEY addrnumber = gs_kna1-adrnr BINARY SEARCH.\n      lv_adr_c_found = xsdbool( sy-subrc = 0 ).\n    ENDIF.\n    IF lv_adr_v_found = abap_false OR lv_adr_c_found = abap_false.\n      CONTINUE.  \" Missing address is not a match\n    ENDIF.\n\n    IF ls_adr_v-name1   <> ls_adr_c-name1 OR\n       ls_adr_v-city1   <> ls_adr_c-city1 OR\n       ls_adr_v-region  <> ls_adr_c-region OR\n       ls_adr_v-post_code1 <> ls_adr_c-post_code1.\n      CONTINUE.  \" Skip address mismatches\n    ENDIF."
+    },
+    {
+      "id": "F5", "severity": "Medium", "category": "Reliability", "status": "Potential risk",
+      "title": "ADRC read ignores address versions and validity",
+      "location": "Lines 70-75, 119-124",
+      "problem": "The ADRC key also contains DATE_FROM and NATION. International versions or time-dependent records give several rows per ADDRNUMBER; the row read by BINARY SEARCH is arbitrary.",
+      "why": "The address comparison may use a non-default (e.g. international) version, causing false mismatches.",
+      "solution": "Restrict the SELECT to the default version (NATION = space) and the currently valid record.",
+      "riskCode": "    SELECT * FROM adrc\n      FOR ALL ENTRIES IN @gt_adrnr\n      WHERE addrnumber = @gt_adrnr-low\n      INTO TABLE @gt_adrc.\n    SORT gt_adrc BY addrnumber.",
+      "fixCode": "    SELECT * FROM adrc\n      FOR ALL ENTRIES IN @gt_adrnr\n      WHERE addrnumber = @gt_adrnr-low\n        AND nation     = @space\n        AND date_from <= @sy-datum\n        AND date_to   >= @sy-datum\n      INTO TABLE @gt_adrc.\n    SORT gt_adrc BY addrnumber."
+    },
+    {
+      "id": "F6", "severity": "Medium", "category": "Security", "status": "Potential risk",
+      "title": "No authorization check for vendor/customer master and bank data",
+      "location": "Lines 29-32 (FORM get_data), 53-90 (FORM process_data)",
+      "problem": "No AUTHORITY-CHECK is performed before vendor, customer and bank data are read and displayed.",
+      "why": "Users with access to the report can see master and bank data beyond their authorizations.",
+      "solution": "Check F_LFA1_GRP / F_KNA1_GRP (display, ACTVT 03) and remove unauthorized entries. Confirm the required objects with the security team.",
+      "riskCode": "FORM get_data.\n  SELECT * FROM lfa1\n    WHERE lifnr IN @so_lifnr\n    INTO TABLE @gt_lfa1.\n\n  IF gt_lfa1 IS INITIAL.\n...\n    SELECT * FROM kna1\n      FOR ALL ENTRIES IN @gt_kunnr\n      WHERE kunnr = @gt_kunnr-low\n      INTO TABLE @gt_kna1.",
+      "fixCode": "FORM get_data.\n  SELECT * FROM lfa1\n    WHERE lifnr IN @so_lifnr\n    INTO TABLE @gt_lfa1.\n\n  \" Remove vendors the user may not display\n  LOOP AT gt_lfa1 INTO DATA(ls_vauth).\n    AUTHORITY-CHECK OBJECT 'F_LFA1_GRP'\n      ID 'KTOKK' FIELD ls_vauth-ktokk\n      ID 'ACTVT' FIELD '03'.\n    IF sy-subrc <> 0.\n      DELETE gt_lfa1.\n    ENDIF.\n  ENDLOOP.\n\n  IF gt_lfa1 IS INITIAL.\n...\n\" FORM process_data - after the KNA1 SELECT\n    LOOP AT gt_kna1 INTO DATA(ls_cauth).\n      AUTHORITY-CHECK OBJECT 'F_KNA1_GRP'\n        ID 'KTOKD' FIELD ls_cauth-ktokd\n        ID 'ACTVT' FIELD '03'.\n      IF sy-subrc <> 0.\n        DELETE gt_kna1.\n      ENDIF.\n    ENDLOOP."
+    },
+    {
+      "id": "F7", "severity": "Medium", "category": "Performance", "status": "Confirmed",
+      "title": "SELECT * on five wide master data tables",
+      "location": "Lines 30, 54, 71, 79, 86",
+      "problem": "Only a few fields are used (LIFNR, KUNNR, ADRNR, STCD1, STCD2, NAME1, CITY1, REGION, POST_CODE1, BANKS, BANKL, BANKN), but all columns are read.",
+      "why": "Unnecessary data transfer and memory use, especially for large vendor ranges.",
+      "solution": "Select explicit field lists into dedicated types (example for LFA1; apply the same pattern to KNA1, ADRC, LFBK, KNBK and adjust the work-area types).",
+      "riskCode": "  SELECT * FROM lfa1 ...\n    SELECT * FROM kna1 ...\n    SELECT * FROM adrc ...\n  SELECT * FROM lfbk ...\n    SELECT * FROM knbk ...",
+      "fixCode": "TYPES: BEGIN OF ty_lfa1,\n         lifnr TYPE lfa1-lifnr,\n         kunnr TYPE lfa1-kunnr,\n         adrnr TYPE lfa1-adrnr,\n         ktokk TYPE lfa1-ktokk,\n         stcd1 TYPE lfa1-stcd1,\n         stcd2 TYPE lfa1-stcd2,\n       END OF ty_lfa1.\nDATA gt_lfa1 TYPE STANDARD TABLE OF ty_lfa1.\n\n  SELECT lifnr, kunnr, adrnr, ktokk, stcd1, stcd2\n    FROM lfa1\n    WHERE lifnr IN @so_lifnr\n    INTO TABLE @gt_lfa1.\n\n\" Same pattern:\n\"   KNA1: kunnr, lifnr, adrnr, ktokd, stcd1, stcd2\n\"   ADRC: addrnumber, name1, city1, region, post_code1\n\"   LFBK: lifnr, banks, bankl, bankn\n\"   KNBK: kunnr, banks, bankl, bankn"
+    },
+    {
+      "id": "F8", "severity": "Medium", "category": "Performance", "status": "Potential risk",
+      "title": "Empty selection reads all vendors",
+      "location": "Line 13, lines 30-32",
+      "problem": "SO_LIFNR is not mandatory; an empty selection reads the full LFA1 table and all dependent data.",
+      "why": "Long runtime / memory issues in dialog mode on large systems.",
+      "solution": "Make the selection mandatory or add further filters (company code, account group); advise background execution for large ranges.",
+      "riskCode": "SELECT-OPTIONS: so_lifnr FOR lfa1-lifnr.",
+      "fixCode": "SELECT-OPTIONS: so_lifnr FOR lfa1-lifnr OBLIGATORY."
+    },
+    {
+      "id": "F9", "severity": "Low", "category": "Error Handling", "status": "Confirmed",
+      "title": "Error message type E in ALV exception handler",
+      "location": "Lines 188-189 (FORM display_results)",
+      "problem": "MESSAGE ... TYPE 'E' after START-OF-SELECTION terminates the program abruptly.",
+      "why": "Poor user experience; the standard is a status message displayed like an error.",
+      "solution": "Use MESSAGE lx_error TYPE 'S' DISPLAY LIKE 'E'.",
+      "riskCode": "    CATCH cx_salv_error INTO DATA(lx_error).\n      MESSAGE lx_error->get_text( ) TYPE 'E'.",
+      "fixCode": "    CATCH cx_salv_error INTO DATA(lx_error).\n      MESSAGE lx_error TYPE 'S' DISPLAY LIKE 'E'."
+    },
+    {
+      "id": "F10", "severity": "Low", "category": "Code Quality", "status": "Confirmed",
+      "title": "Unused declarations and misleading naming",
+      "location": "Line 2 (TABLES kna1), line 96 (lv_valid), lines 44-45, 94, 104",
+      "problem": "lv_valid is never used; TABLES kna1 is not needed; local variables use global prefixes (gt_/gs_).",
+      "why": "Reduces readability and causes extended program check warnings.",
+      "solution": "Remove lv_valid and kna1 from TABLES; rename locals to lt_/ls_.",
+      "riskCode": "TABLES: lfa1, kna1.\n...\n  DATA: gt_kunnr TYPE RANGE OF kna1-kunnr,\n        gt_adrnr TYPE RANGE OF adrc-addrnumber.\n...\n  LOOP AT gt_lfa1 INTO DATA(gs_lfa1).\n    CLEAR gs_result.\n    DATA(lv_valid) = abap_true.\n...\n    READ TABLE gt_kna1 INTO DATA(gs_kna1)",
+      "fixCode": "TABLES: lfa1.          \" needed for SELECT-OPTIONS only\n...\n  DATA: lt_kunnr TYPE RANGE OF kna1-kunnr,\n        lt_adrnr TYPE RANGE OF adrc-addrnumber.\n...\n  LOOP AT gt_lfa1 INTO DATA(ls_vendor).\n    CLEAR gs_result.\n    \" lv_valid removed - never used\n...\n    READ TABLE gt_kna1 INTO DATA(ls_customer)"
+    },
+    {
+      "id": "F11", "severity": "Low", "category": "Performance", "status": "Confirmed",
+      "title": "Duplicate entries in FAE driver tables",
+      "location": "Lines 48-50, 62-67",
+      "problem": "The driver tables for FOR ALL ENTRIES are not de-duplicated.",
+      "why": "Redundant database round trips for duplicate keys.",
+      "solution": "SORT ... BY low and DELETE ADJACENT DUPLICATES before each FAE SELECT.",
+      "riskCode": "  LOOP AT gt_lfa1 INTO DATA(ls_lfa1) WHERE kunnr IS NOT INITIAL.\n    INSERT VALUE #( sign = 'I' option = 'EQ' low = ls_lfa1-kunnr ) INTO TABLE gt_kunnr.\n  ENDLOOP.\n...\n  LOOP AT gt_kna1 INTO DATA(ls_kna1) WHERE adrnr IS NOT INITIAL.\n    INSERT VALUE #( sign = 'I' option = 'EQ' low = ls_kna1-adrnr ) INTO TABLE gt_adrnr.\n  ENDLOOP.",
+      "fixCode": "  LOOP AT gt_lfa1 INTO DATA(ls_lfa1) WHERE kunnr IS NOT INITIAL.\n    INSERT VALUE #( sign = 'I' option = 'EQ' low = ls_lfa1-kunnr ) INTO TABLE gt_kunnr.\n  ENDLOOP.\n  SORT gt_kunnr BY low.\n  DELETE ADJACENT DUPLICATES FROM gt_kunnr COMPARING low.\n...\n  LOOP AT gt_kna1 INTO DATA(ls_kna1) WHERE adrnr IS NOT INITIAL.\n    INSERT VALUE #( sign = 'I' option = 'EQ' low = ls_kna1-adrnr ) INTO TABLE gt_adrnr.\n  ENDLOOP.\n  SORT gt_adrnr BY low.\n  DELETE ADJACENT DUPLICATES FROM gt_adrnr COMPARING low."
+    },
+    {
+      "id": "F12", "severity": "Low", "category": "Best Practices", "status": "Confirmed",
+      "title": "Obsolete FORM routines, global state and hard-coded texts",
+      "location": "Lines 10-19, 29, 43, 155, 163-165",
+      "problem": "Subroutines are obsolete; data is passed via globals; literal texts are not translatable (one has a trailing space).",
+      "why": "Harder to test (no ABAP Unit) and to maintain/translate.",
+      "solution": "Move the logic into a local class and use text symbols or a message class.",
+      "riskCode": "FORM process_data.\n...\n    gs_result-message = 'All Data Matched '.\n...\n    MESSAGE 'No fully matching vendor-customer pairs found' TYPE 'I'.",
+      "fixCode": "\" Text symbols: 001 'All Data Matched'\n\"               002 'No fully matching vendor-customer pairs found'\n    gs_result-message = TEXT-001.\n    MESSAGE TEXT-002 TYPE 'I'.\n\n\" Local class instead of FORM routines\nCLASS lcl_report DEFINITION FINAL.\n  PUBLIC SECTION.\n    METHODS run.\n  PRIVATE SECTION.\n    METHODS: get_data, process_data, display_results.\nENDCLASS.\n\nSTART-OF-SELECTION.\n  NEW lcl_report( )->run( )."
+    },
+    {
+      "id": "F13", "severity": "Low", "category": "Code Quality", "status": "Confirmed",
+      "title": "Redundant ALV column calls and incomplete header text",
+      "location": "Lines 177, 180-184 (FORM display_results)",
+      "problem": "get_columns( ) is called twice; MESSAGE is already column 3; only the long text is set for a STRING column without DDIC texts.",
+      "why": "Unnecessary code; with column optimization the short/medium heading may be empty.",
+      "solution": "Reuse lo_columns, drop set_column_position and set short, medium and long texts.",
+      "riskCode": "      lo_alv->get_columns( )->set_optimize( abap_true ).\n...\n      DATA(lo_columns) = lo_alv->get_columns( ).\n      lo_columns->set_column_position( columnname = 'MESSAGE' position = 3 ).\n\n      DATA(lo_column) = lo_columns->get_column( 'MESSAGE' ).\n      lo_column->set_long_text( 'Verification Status' ).",
+      "fixCode": "      DATA(lo_columns) = lo_alv->get_columns( ).\n      lo_columns->set_optimize( abap_true ).\n\n      DATA(lo_column) = lo_columns->get_column( 'MESSAGE' ).\n      lo_column->set_short_text( 'Status' ).\n      lo_column->set_medium_text( 'Verification' ).\n      lo_column->set_long_text( 'Verification Status' )."
+    }
+  ],
+  "correctedCode": [
+    {
+      "title": "Minimal patch for the two High findings (F1 + F2)",
+      "code": "START-OF-SELECTION.\n  PERFORM get_data.\n  IF gt_lfa1 IS INITIAL.\n    RETURN.\n  ENDIF.\n  PERFORM process_data.\n  PERFORM display_results.\n\n\" FORM process_data\n  IF gt_lfa1 IS NOT INITIAL.\n    SELECT * FROM lfbk\n      FOR ALL ENTRIES IN @gt_lfa1\n      WHERE lifnr = @gt_lfa1-lifnr\n      INTO TABLE @gt_lfbk.\n    SORT gt_lfbk BY lifnr.\n  ENDIF.\n...\n    DATA(ls_lfbk) = VALUE lfbk( ).\n    DATA(ls_knbk) = VALUE knbk( ).\n    READ TABLE gt_lfbk INTO ls_lfbk\n      WITH KEY lifnr = gs_lfa1-lifnr BINARY SEARCH.\n    READ TABLE gt_knbk INTO ls_knbk\n      WITH KEY kunnr = gs_kna1-kunnr BINARY SEARCH."
+    }
+  ],
+  "optimization": [
+    "Guard every FOR ALL ENTRIES with an IS NOT INITIAL check and stop processing when no vendors are found.",
+    "Replace SELECT * with explicit field lists for LFA1, KNA1, ADRC, LFBK and KNBK.",
+    "De-duplicate FAE driver tables before database access.",
+    "Use SORTED or HASHED internal tables with keys (e.g. HASHED UNIQUE KEY kunnr for KNA1) instead of SORT + BINARY SEARCH.",
+    "Restrict ADRC to the default, currently valid address version (NATION = space).",
+    "Consider a JOIN or CDS view (LFA1 INNER JOIN KNA1 ON kna1~kunnr = lfa1~kunnr AND kna1~lifnr = lfa1~lifnr) to filter linked pairs in the database.",
+    "Refactor FORM routines into a local class to enable ABAP Unit tests."
+  ],
+  "tests": [
+    "Vendor range with no matching vendors: only one message is shown and LFBK is not read.",
+    "Vendor without KUNNR: skipped.",
+    "Vendor with KUNNR whose KNA1-LIFNR points to another vendor: skipped.",
+    "Fully matching vendor/customer (address, bank, tax): shown with 'All Data Matched'.",
+    "Vendor A with bank data followed by vendor B without bank data whose customer has no bank data: B is evaluated without stale values from A.",
+    "Partner with multiple bank accounts in a different order on vendor and customer side.",
+    "Address with an international version (NATION <> space).",
+    "Both sides without address/bank/tax data: verify the expected business result.",
+    "Different STCD1 or STCD2: skipped.",
+    "Large vendor range (performance) and user without master-data authorization."
+  ],
+  "verdict": {
+    "summary": "Clear structure, bulk reads with FOR ALL ENTRIES and no SELECTs inside loops. Main concerns: unguarded FAE reading all of LFBK, stale bank work areas causing wrong results, ambiguous multi-row data (bank accounts, address versions), missing authorization checks and SELECT *."
+  }
+}

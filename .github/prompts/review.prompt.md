@@ -1,4 +1,3 @@
-
 ---
 name: ABAP Code Review
 description: Review SAP ABAP and BW/4HANA code for quality, performance and correctness.
@@ -79,12 +78,14 @@ Provide:
 
 ### 7. Dashboard and Document Output
 
-After the review in chat, also create the following files in the same folder as the reviewed file. Creating these files does not change the source code.
+After the review in chat, also create the following files in the workspace root (`<name>` = reviewed object name in lower case). Creating these files does not change the source code.
 
-- `review_dashboard.html`: a self-contained page (inline CSS and JavaScript, no external links) with score tiles, severity and category bar charts, a filterable findings list (by Severity and Status), and sections for corrected code, optimization, and test cases. Use only the findings from this review. Follow the design of `dashboard/examples/zreport_test/review_dashboard.html` in the SAP-ABAP-AI-Assistant repository: a branded header with the VW and SAP badges, a live clock indicator, animated KPI cards, severity charts, a Refresh button, and a "Download Word Report" button that links to the Word file in the same folder. Show each finding as an expandable item that contains the exact source code snippet with line numbers (HTML-escaped) and, where useful, the suggested fix.
-- `review_report.docx`: the review in the order of sections 1 to 6. Use python-docx if it is available. If it is not, create `review_report.html` instead and say that it can be opened in Word and saved as a Word document.
+- `<name>_review_data.json`: the review data, in the JSON format defined in `.github/prompts/review-dashboard.prompt.md`. Every finding must include `riskCode` (the exact source lines at risk) and `fixCode` (the corrected lines).
+- `<name>_review_dashboard.html`: build it by running `powershell -NoProfile -ExecutionPolicy Bypass -File .github\templates\build_dashboard.ps1 -Json <name>_review_data.json` in the terminal from the project folder on disk (for SAP ADT projects: `<eclipse-workspace>\.metadata\.plugins\org.eclipse.core.resources.semantic\.cache\<PROJECT>`). The script copies `.github/templates/review_dashboard_template.html` unchanged (logo, black/green theme, Download Word, live mode) and inserts the JSON. Never retype the template. If the script cannot run, tell the user to open the template and load the JSON with **Open JSON**.
 
-End the chat response with links to the created files, for example `[Open dashboard](review_dashboard.html)` and `[Download report](review_report.docx)`, and one line explaining how to open them.
+Create a separate `.docx` only if the user explicitly asks for it (python-docx).
+
+End the chat response with links to the created files, for example `[Open dashboard](<name>_review_dashboard.html)`, and one line explaining how to open them.
 
 Important:
 - Preserve existing business logic.

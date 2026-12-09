@@ -3,35 +3,49 @@ Shared AI-powered SAP ABAP and BW/4HANA code review instructions
 
 ## Using /review in Eclipse
 
-Copilot in Eclipse loads prompt files only from the .github/prompts folder of the open project.
+Copilot in Eclipse loads prompt files only from the .github folder of the open project.
 To use /review in an SAP project:
 
 1. Clone this repository: git clone https://github.com/BE354-MAN/SAP-ABAP-AI-Assistant.git
-2. Copy .github/prompts/review.prompt.md into the .github/prompts folder of your project.
-3. Commit it to the project so that everyone working on it gets /review.
+2. Copy the folders `.github/prompts` and `.github/templates` into the `.github` folder of your project.
+3. Commit them to the project so that everyone working on it gets /review and the same dashboard.
 4. Type / in the Copilot chat and select review.
 
-## Review dashboard and Word report
+## Review dashboard (same template for every program)
 
-After a review, /review also creates a dashboard (`review_dashboard.html`) and a Word report (`review_report.docx`).
+After a review, /review creates two files for the reviewed object `<name>`:
 
-- `dashboard/examples/zreport_test/` contains a sample dashboard and Word report. Open `review_dashboard.html` in a browser. Its "Download Word Report" button downloads the `.docx` file from the same folder.
-- `dashboard/tools/build_dashboard.py` and `dashboard/tools/build_word_report.py` regenerate the sample files.
+- `<name>_review_data.json` - the review result (findings with "code at risk" and "fixed code").
+- `<name>_review_dashboard.html` - built from `.github/templates/review_dashboard_template.html` by
 
-The Word report needs Python 3 and python-docx:
+      powershell -NoProfile -ExecutionPolicy Bypass -File .github\templates\build_dashboard.ps1 -Json <name>_review_data.json
 
-    pip install python-docx
-    python dashboard/tools/build_word_report.py
-    python dashboard/tools/build_dashboard.py
+The template is the same for every program: VW logo (embedded), black and green theme, KPI tiles,
+severity and category charts, filterable findings with the code at risk next to the fixed code,
+and these buttons:
 
-Each finding on the dashboard can be expanded to show the source code snippet with line numbers and, where useful, a suggested fix.
+- **Download Word** - downloads the full review as a Word document (.doc).
+- **Download JSON**, **Print / PDF**, **Open JSON**.
+- **Go live** - select the `<name>_review_data.json` file; the dashboard refreshes automatically
+  (every 3 seconds) whenever the file changes. Needs Microsoft Edge or Google Chrome.
+
+For SAP ADT projects the project folder on disk is
+`<eclipse-workspace>\.metadata\.plugins\org.eclipse.core.resources.semantic\.cache\<PROJECT>`.
+
+Example: `dashboard/examples/zreport_test/zreport_test_review_dashboard.html`.
 
 ### Updating the dashboard
 
-The review does not run automatically when the ABAP code changes. The dashboard is a snapshot of the last review:
+The review does not run automatically when the ABAP code changes:
 
 1. Change the ABAP code.
-2. Run /review again in Copilot Chat. This regenerates `review_dashboard.html` and the Word report.
-3. Click Refresh on the dashboard (or reload the browser tab) to load the new results.
+2. Run /review again. It rewrites `<name>_review_data.json` and `<name>_review_dashboard.html`.
+3. A dashboard in **Go live** mode updates by itself; otherwise reload the browser tab.
 
-The "LIVE" badge only shows the current time. Refresh reloads the latest generated file; it does not start a new review.
+## Python tools (optional)
+
+`dashboard/tools/build_review_outputs.py` builds a dashboard (same template, copied from
+`dashboard/template/`) and a `.docx` report from a `review_data.json` that uses line `ranges`:
+
+    pip install python-docx
+    python dashboard/tools/build_review_outputs.py dashboard/examples/<program>/review_data.json
