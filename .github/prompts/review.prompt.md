@@ -25,24 +25,48 @@ Review the currently selected ABAP code or active editor file.
 
 ## Output format
 
-### 1. Overall Assessment
-### 2. Critical Issues
-### 3. Performance Issues
-### 4. Logic Issues
-### 5. Recommended Improvements
-### 6. Optimized ABAP Code
-### 7. Final Verdict
+Use this exact structure:
 
-For each issue:
-- Identify the relevant code.
-- Explain why it is a problem.
-- Explain the impact.
-- Suggest a correction.
+### 1. Overall Assessment
+
+Give a short, direct summary of the code quality and the highest-priority risks.
+
+### 2. Findings
+
+Present all findings in one compact Markdown table. Do not use bullet lists for findings.
+
+| Finding ID | Severity | Category | Code location | Problem | Why it matters | Recommended solution |
+|---|---|---|---|---|---|---|
+| F1 | High / Medium / Low | Category | File and line or method | Evidence-based issue description | Impact | Specific correction |
+
+Rules for findings:
+- Use at least one row per confirmed issue.
+- Use `Potential risk` in the Problem column instead of asserting uncertainty as fact.
+- Keep each table cell concise and actionable.
+- Include the exact file and line or method as the Code location.
+- Do not invent issues without evidence from the supplied code.
+- Clearly distinguish confirmed issues from potential risks.
+- Prioritize critical, high, and medium findings before low findings.
+
+### 3. Corrected Code Snippets
+
+Include corrected snippets only when useful. Preserve existing functionality.
+
+### 4. Optimization Recommendations
+
+Provide concise, prioritized recommendations.
+
+### 5. Suggested Test Cases
+
+Use a concise bulleted list of test scenarios.
+
+### 6. Final Verdict
+
+Give a final quality score out of 10 and a short justification.
 
 Important:
 - Preserve existing business logic.
 - Do not invent SAP tables or fields.
 - Do not change delta logic without explaining the impact.
-- Clearly distinguish confirmed issues from potential risks.
 - Do not automatically modify the source code.
-
+- If required context is missing, explicitly state what is needed.
