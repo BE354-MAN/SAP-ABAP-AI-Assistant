@@ -77,6 +77,15 @@ Provide:
 - **Quality score:** X / 10
 - **Summary:** A short, professional explanation of the main strengths and remaining concerns.
 
+### 7. Dashboard and Document Output
+
+After the review in chat, also create the following files in the same folder as the reviewed file. Creating these files does not change the source code.
+
+- `review_dashboard.html`: a self-contained page (inline CSS and JavaScript, no external links) with score tiles, severity and category bar charts, a filterable findings list (by Severity and Status), and sections for corrected code, optimization, and test cases. Use only the findings from this review.
+- `review_report.docx`: the review in the order of sections 1 to 6. Use python-docx if it is available. If it is not, create `review_report.html` instead and say that it can be opened in Word and saved as a Word document.
+
+End the chat response with links to the created files, for example `[Open dashboard](review_dashboard.html)` and `[Download report](review_report.docx)`, and one line explaining how to open them.
+
 Important:
 - Preserve existing business logic.
 - Do not invent SAP tables or fields.
