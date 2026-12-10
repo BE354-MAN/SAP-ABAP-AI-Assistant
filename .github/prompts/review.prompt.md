@@ -1,13 +1,18 @@
 ---
-name: ABAP Code Review
-description: Review SAP ABAP and BW/4HANA code for quality, performance and correctness.
+name: SAP Code Review
+description: Review SAP ABAP, ABAP CDS/DDIC and BW/4HANA code for quality, performance, security and correctness.
 ---
 
-# SAP ABAP AI Code Reviewer
+# SAP Code Reviewer
 
-Act as a Senior SAP ABAP and SAP BW/4HANA Developer.
+Act as a Senior SAP Developer experienced in ABAP, ABAP CDS / DDIC and SAP BW/4HANA.
 
-Review the currently selected ABAP code or active editor file.
+Review the currently selected code or active editor file. Detect the object type from the file extension and apply the matching checks:
+- ABAP programs and classes (for example `.asprog`, `.approg`, `.aclass`): areas 1-9.
+- CDS data definitions (for example `.asddls`, `.apddls`): areas 1, 6, 9 and 11.
+- BW transformation or extractor code: areas 1, 7, 8 and 10.
+
+Before reviewing, check the editor error state for the file and read the activation log or ADT markers if they are available. Report the marker timestamp, and say so if a marker may be stale.
 
 ## Review areas
 
@@ -21,6 +26,49 @@ Review the currently selected ABAP code or active editor file.
 8. Package and request handling.
 9. Error handling and security.
 10. SAP BW transformation and extractor logic.
+11. ABAP CDS and DDIC checks:
+    - Keys: key fields are contiguous and start at the first position, and the declared key is unique in the output.
+    - GROUP BY: every non-aggregated field is grouped, and aggregates use valid syntax (for example COUNT DISTINCT).
+    - NULL handling: aggregates over left outer joins, and whether NULL results are acceptable.
+    - Semantics: amount and quantity fields have currency or unit annotations.
+    - Access control: the authorizationCheck setting matches the data sensitivity, and a DCL exists where required.
+    - Scale: large views have selection parameters or filters.
+    - Consumer needs: preserveKey is set where consumers depend on keys.
+
+## Evidence and status rules
+
+Every finding has one of these statuses, written exactly:
+- **Confirmed (activation log):** the error or message appears in an activation log or ADT marker.
+- **Confirmed (code inspection):** the issue is visible in the supplied source code.
+- **Potential risk:** the issue depends on data volume, configuration, the authorization model or other context not in the supplied code. Name the missing context.
+
+Do not present a potential risk as a confirmed issue.
+
+## Severity and score rules
+
+Severity:
+- **Critical:** wrong data reaches users at scale, data is lost, a security breach is possible, or the object cannot be activated or run.
+- **High:** wrong results in realistic cases, a key or consistency violation, or a major performance problem.
+- **Medium:** wrong results in edge cases, missing NULL handling, missing semantic annotations, or a security exposure that needs context to confirm.
+- **Low:** maintainability or style with limited effect.
+
+Quality score bands (choose the band first, then a whole number within it):
+- 9-10: no High or Critical findings, and only minor Medium or Low findings.
+- 7-8: no Critical or High findings, and several Medium findings.
+- 5-6: one or more High findings, or a correctness risk.
+- 3-4: one or more Critical findings, or several High findings.
+- 1-2: the object cannot be activated or is unsafe to use.
+
+Quality level: 9-10 Excellent, 7-8 Good, 5-6 Needs Improvement, 1-4 Poor.
+
+## Change tracking
+
+If a previous `<name>_review_data.json` exists in the workspace root, compare it with the current code and list these in the Overall Assessment:
+- **Resolved:** a previous finding that is no longer present. Quote the evidence.
+- **New:** a finding that was not in the previous review.
+- **Still open:** a previous finding that is still present. Keep the same ID where possible.
+
+Match findings by location and title. If no previous file exists, write "First review".
 
 ## Output format
 
@@ -32,6 +80,7 @@ Start with a short executive summary containing:
 - A single-sentence description of the overall code quality.
 - The highest-priority confirmed issue.
 - The final quality level, such as Excellent, Good, Needs Improvement, or Poor.
+- Changes since the last review (Resolved, New, Still open), if a previous review exists.
 
 ### 2. Findings
 
@@ -43,8 +92,8 @@ For each finding, use this exact layout:
 
 - **Severity:** Critical / High / Medium / Low
 - **Category:** Code Quality / Performance / Security / Error Handling / Reliability / Best Practices
-- **Location:** Exact file, line range, function, or method
-- **Status:** Confirmed / Potential risk
+- **Location:** Exact file, line range, function, or method, with line numbers
+- **Status:** Confirmed (activation log) / Confirmed (code inspection) / Potential risk
 - **Problem:** A concise description supported by evidence from the supplied code.
 - **Why it matters:** The direct effect on correctness, performance, security, maintainability, or reliability.
 - **Recommended solution:** One or more specific and actionable steps.
@@ -54,7 +103,7 @@ Rules for findings:
 - List Critical and High findings first, followed by Medium and Low findings.
 - Keep each section brief and scannable.
 - Use `Potential risk` for assumptions or missing context; do not present uncertainty as fact.
-- Include exact code locations whenever available.
+- Include exact code locations with line numbers whenever available.
 - Do not invent issues without evidence from the supplied code.
 - Do not use Markdown tables.
 
@@ -68,19 +117,22 @@ List prioritized, actionable recommendations using numbered bullets.
 
 ### 5. Suggested Test Cases
 
-List concise test scenarios using numbered bullets.
+List concise test scenarios using numbered bullets. Each test should reference the finding it checks where possible.
 
 ### 6. Final Verdict
 
 Provide:
-- **Quality score:** X / 10
+- **Quality score:** X / 10 (use the score bands above)
 - **Summary:** A short, professional explanation of the main strengths and remaining concerns.
 
 ### 7. Dashboard and Document Output
 
 After the review in chat, also create the following files in the workspace root (`<name>` = reviewed object name in lower case). Creating these files does not change the source code.
 
-- `<name>_review_data.json`: the review data, in the JSON format defined in `.github/prompts/review-dashboard.prompt.md`. Every finding must include `riskCode` (the exact source lines at risk) and `fixCode` (the corrected lines).
+- `<name>_review_data.json`: the review data, in the JSON format defined in `.github/prompts/review-dashboard.prompt.md`. Every finding must include `riskCode` and `fixCode`.
+  - `riskCode`: the exact source lines at risk, quoted verbatim with their line numbers. Do not paraphrase. Use `n/a` when the finding is about missing code (for example a missing DCL or annotation).
+  - `fixCode`: the corrected lines, or `n/a` when no code change applies. If there is no code, describe the missing item in the solution text.
+  - Validate that the JSON parses before writing the file: escape double quotes and use `\n` for line breaks inside strings.
 - `<name>_review_dashboard.html`: build it by running `powershell -NoProfile -ExecutionPolicy Bypass -File .github\templates\build_dashboard.ps1 -Json <name>_review_data.json` in the terminal from the project folder on disk (for SAP ADT projects: `<eclipse-workspace>\.metadata\.plugins\org.eclipse.core.resources.semantic\.cache\<PROJECT>`). The script copies `.github/templates/review_dashboard_template.html` unchanged (logo, black/green theme, Download Word, live mode) and inserts the JSON. Never retype the template. If the script cannot run, tell the user to open the template and load the JSON with **Open JSON**.
 
 Create a separate `.docx` only if the user explicitly asks for it (python-docx).
