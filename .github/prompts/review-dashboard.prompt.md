@@ -41,6 +41,7 @@ The template uses a black and green theme and contains the logo embedded as an i
   "report": { "name": "ZREPORT_TEST", "source": "zreport_test.asprog", "date": "YYYY-MM-DD", "objectType": "ABAP Report" },
   "score": 5,
   "overall": { "assessment": "...", "highestPriority": "...", "qualityLevel": "Needs Improvement" },
+  "changes": { "resolved": ["F1"], "new": ["F5"], "stillOpen": ["F2"], "codeChanges": "Summary of the source changes since the previous version." },
   "findings": [
     {
       "id": "F1", "title": "...", "severity": "High", "category": "Performance", "status": "Confirmed",
@@ -59,6 +60,7 @@ The template uses a black and green theme and contains the logo embedded as an i
 
 Rules:
 - `severity` is one of Critical, High, Medium, Low. `status` is Confirmed or Potential risk.
+- `changes` lists finding IDs compared with the previous version: `new`, `resolved`, `stillOpen`. Use empty arrays and `"codeChanges": ""` for a first review.
 - `riskCode` must be copied from the source, not paraphrased. `fixCode` must preserve existing functionality.
 - The JSON must be valid (double quotes, `\n` for line breaks, `\"` for quotes inside strings).
 

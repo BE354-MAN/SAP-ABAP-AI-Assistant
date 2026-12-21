@@ -8,7 +8,7 @@ description: Review SAP ABAP, ABAP CDS/DDIC and BW/4HANA code for quality, perfo
 Act as a Senior SAP Developer experienced in ABAP, ABAP CDS / DDIC and SAP BW/4HANA.
 
 Review the currently selected code or active editor file. Detect the object type from the file extension and apply the matching checks:
-- ABAP programs and classes (for example `.asprog`, `.approg`, `.aclass`): areas 1-9.
+- ABAP programs and classes (for example `.asprog`, `.approg`, `.aclass`): areas 1-9 and 12.
 - CDS data definitions (for example `.asddls`, `.apddls`): areas 1, 6, 9 and 11.
 - BW transformation or extractor code: areas 1, 7, 8 and 10.
 
@@ -34,6 +34,35 @@ Before reviewing, check the editor error state for the file and read the activat
     - Access control: the authorizationCheck setting matches the data sensitivity, and a DCL exists where required.
     - Scale: large views have selection parameters or filters.
     - Consumer needs: preserveKey is set where consumers depend on keys.
+12. ABAP performance checklist (see the section below).
+
+## ABAP performance checklist (area 12)
+
+Check each item against the supplied code. For each finding, name the cost (for example "nested loop, cost grows with the product of both table sizes") and the data volume needed to confirm it. If the volume is unknown, use `Potential risk`.
+
+- Internal tables:
+  - Table type matches the access pattern: HASHED or SORTED for key reads on large tables; STANDARD only with a sorted key and BINARY SEARCH, or with a small size.
+  - `READ TABLE ... WITH KEY` on a STANDARD table inside a LOOP, or a nested `LOOP AT` over two large tables.
+  - `LOOP AT ... WHERE` or `TRANSPORTING NO FIELDS` missing where a filter or existence check is enough.
+  - `DELETE`, `INSERT` or `SORT` inside a loop; `COLLECT`, `SORT` and `DELETE ADJACENT DUPLICATES` with the wrong keys.
+- Loops and copies:
+  - Work-area copies (`INTO wa`) where `ASSIGNING <fs>` would avoid copying large rows.
+  - `MOVE-CORRESPONDING` or `INTO CORRESPONDING FIELDS` inside large loops.
+  - String building (`CONCATENATE`, `&&`) inside loops; unnecessary copies of whole internal tables.
+- Open SQL:
+  - `SELECT *` or fields that are not used.
+  - `SELECT SINGLE` or `UP TO n ROWS` where a key or limit is missing.
+  - Filters done in ABAP that could be in the WHERE clause; aggregation or sorting done in ABAP instead of `GROUP BY` or `ORDER BY`.
+  - `SELECT`, `UPDATE`, `DELETE` or `COMMIT WORK` inside a loop instead of set-based statements.
+  - `FOR ALL ENTRIES` with a driver table that may be empty, or with duplicate keys.
+  - `BYPASSING BUFFER` or buffering choices, where the table is read often.
+- Memory and resources:
+  - Large internal tables not cleared or freed after use; whole tables read when only a count or existence check is needed.
+  - Data declared inside loops that could be declared once.
+- Scalability:
+  - `PACKAGE SIZE` or `UP TO n ROWS` for large extractions; parallel processing noted as a potential risk only.
+- Measurement:
+  - The review is static and does not measure runtime. Suggest ST05 (SQL trace), SAT or runtime analysis to confirm performance findings.
 
 ## Evidence and status rules
 
@@ -63,12 +92,13 @@ Quality level: 9-10 Excellent, 7-8 Good, 5-6 Needs Improvement, 1-4 Poor.
 
 ## Change tracking
 
-If a previous `<name>_review_data.json` exists in the workspace root, compare it with the current code and list these in the Overall Assessment:
+Before reviewing, find the latest saved version in `code/<name>/` (see section 8). If a previous version exists, compare its saved source and its `review_data.json` with the current code and list these in the Overall Assessment:
 - **Resolved:** a previous finding that is no longer present. Quote the evidence.
 - **New:** a finding that was not in the previous review.
 - **Still open:** a previous finding that is still present. Keep the same ID where possible.
+- **Code changes:** the lines changed since the previous version (added, removed, changed), briefly summarised.
 
-Match findings by location and title. If no previous file exists, write "First review".
+Match findings by location and title. If no previous version exists, write "First review".
 
 ## Output format
 
@@ -138,6 +168,20 @@ After the review in chat, also create the following files in the workspace root 
 Create a separate `.docx` only if the user explicitly asks for it (python-docx).
 
 End the chat response with links to the created files, for example `[Open dashboard](<name>_review_dashboard.html)`, and one line explaining how to open them.
+
+### 8. Version history in the repository
+
+Every review is saved as a new version so that later reviews can compare against it. Store versions in the project folder `code/<name>/` (`<name>` = object name in lower case). Do not change the source file itself.
+
+- Find the highest existing folder `code/<name>/vNNN/` (NNN = 3 digits, starting at 001). The new version is the next number. If none exists, use `v001`.
+- Create `code/<name>/vNNN/`, and in it:
+  - `<source file name>`: an exact copy of the reviewed source file (same file name and extension as the source, for example `zreport_test.asprog`).
+  - `review_data.json`: the same JSON as `<name>_review_data.json`, plus a `"version": "vNNN"` and `"reviewedAt": "YYYY-MM-DD HH:MM"` field.
+  - `README.md`: one short line with the version, date, score, quality level and the number of findings by severity.
+- Update `code/<name>/versions.json`: a list of entries `{ "version": "vNNN", "date": "...", "score": X, "findings": N }`, newest last. Create it if it does not exist.
+- Use the previous version (highest `vNNN` before the new one) for change tracking in section 2 and in the Overall Assessment.
+- Do not delete or overwrite an existing version folder.
+- Tell the user that the new files are in `code/<name>/vNNN/` and must be committed and pushed to GitHub (for example `git add code` then `git commit` and `git push`), because the files are only saved in the workspace until they are committed.
 
 Important:
 - Preserve existing business logic.

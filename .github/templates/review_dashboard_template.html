@@ -85,6 +85,11 @@
   .section h3 { color:var(--text); }
   .section ol li { margin:4px 0; }
   .section ol li::marker { color:var(--green); font-weight:700; }
+  .chgGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-top:14px; }
+  .chg { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .chg h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.6px; }
+  .chg ul { margin:0; padding-left:18px; font-size:13px; }
+  .chg.new h3 { color:#f97316; } .chg.resolved h3 { color:var(--green); } .chg.open h3 { color:#eab308; }
   .hidden { display:none !important; }
   .count-note { font-size:12px; color:var(--muted); }
   ::-webkit-scrollbar { width:10px; height:10px; }
@@ -150,6 +155,7 @@
       <div id="findings"></div>
     </div>
 
+    <div class="section"><h2>Changes from previous version</h2><div id="changes"></div></div>
     <div class="section"><h2>Overall assessment</h2><div id="overall"></div></div>
     <div class="section"><h2>Corrected code</h2><div id="corrected"></div></div>
     <div class="section"><h2>Optimization recommendations</h2><div id="optimization"></div></div>
@@ -224,7 +230,7 @@ function render() {
   const f = DATA.findings || [];
 
   $("title").textContent = r.name ? r.name + " - Code Review Dashboard" : "Code Review Dashboard";
-  $("meta").textContent = [r.source, r.date, r.objectType].filter(Boolean).join("  |  ");
+  $("meta").textContent = [r.source, r.date, r.objectType, DATA.version ? "Version " + DATA.version : ""].filter(Boolean).join("  |  ");
   document.title = $("title").textContent;
 
   const confirmed = f.filter(x => x.status === "Confirmed").length;
@@ -232,6 +238,7 @@ function render() {
   const critHigh = f.filter(x => x.severity === "Critical" || x.severity === "High").length;
   const kpis = [
     ["Quality score", (DATA.score ?? "-") + " / 10"],
+    ["Version", DATA.version || "-"],
     ["Total findings", f.length],
     ["Confirmed", confirmed],
     ["Potential risk", potential],
@@ -272,6 +279,22 @@ function render() {
   $("fSev").value = keepSev;
   $("fStatus").value = statuses.includes(keepSt) ? keepSt : "";
   applyFilters();
+
+  const ch = DATA.changes;
+  const findingLabel = id => {
+    const x = f.find(y => String(y.id) === String(id));
+    return esc(id) + (x ? ": " + esc(x.title) : "");
+  };
+  const chList = (label, ids, cls) => {
+    const n = (ids || []).length;
+    return `<div class="chg ${cls}"><h3>${label} (${n})</h3>` +
+      (n ? "<ul>" + ids.map(i => `<li>${findingLabel(i)}</li>`).join("") + "</ul>"
+         : "<p class='count-note'>None.</p>") + "</div>";
+  };
+  $("changes").innerHTML = ch
+    ? `<div class="chgGrid">${chList("New", ch.new, "new")}${chList("Resolved", ch.resolved, "resolved")}${chList("Still open", ch.stillOpen, "open")}</div>` +
+      (ch.codeChanges ? `<p>${esc(ch.codeChanges)}</p>` : "")
+    : "<p class='count-note'>First review - no previous version to compare.</p>";
 
   const o = DATA.overall || {};
   $("overall").innerHTML =
@@ -353,7 +376,7 @@ pre{font-family:Consolas,monospace;font-size:9pt;background:#f4f4f4;border:1px s
 .risk{color:#c92a2a;font-weight:bold} .fix{color:#2b8a3e;font-weight:bold}
 </style></head><body>`;
   h += `<h1>${esc(r.name || "")} - Code Review Report</h1>`;
-  h += `<p>${esc([r.source, r.date, r.objectType].filter(Boolean).join(" | "))}</p>`;
+  h += `<p>${esc([r.source, r.date, r.objectType, DATA.version ? "Version " + DATA.version : ""].filter(Boolean).join(" | "))}</p>`;
   h += `<h2>1. Overall Assessment</h2>${o.assessment ? `<p>${esc(o.assessment)}</p>` : ""}<table>` +
        `${row("Highest-priority confirmed issue", o.highestPriority)}${row("Quality level", o.qualityLevel)}` +
        `${row("Quality score", (DATA.score ?? "-") + " / 10")}</table>`;
