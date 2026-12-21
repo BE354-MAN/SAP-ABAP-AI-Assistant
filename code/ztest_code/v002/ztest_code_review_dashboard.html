@@ -85,11 +85,6 @@
   .section h3 { color:var(--text); }
   .section ol li { margin:4px 0; }
   .section ol li::marker { color:var(--green); font-weight:700; }
-  .chgGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-top:14px; }
-  .chg { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
-  .chg h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.6px; }
-  .chg ul { margin:0; padding-left:18px; font-size:13px; }
-  .chg.new h3 { color:#f97316; } .chg.resolved h3 { color:var(--green); } .chg.open h3 { color:#eab308; }
   .hidden { display:none !important; }
   .count-note { font-size:12px; color:var(--muted); }
   ::-webkit-scrollbar { width:10px; height:10px; }
@@ -155,7 +150,6 @@
       <div id="findings"></div>
     </div>
 
-    <div class="section"><h2>Changes from previous version</h2><div id="changes"></div></div>
     <div class="section"><h2>Overall assessment</h2><div id="overall"></div></div>
     <div class="section"><h2>Corrected code</h2><div id="corrected"></div></div>
     <div class="section"><h2>Optimization recommendations</h2><div id="optimization"></div></div>
@@ -168,101 +162,123 @@
 <script id="review-data" type="application/json">
 {
   "version": "v002",
-  "reviewedAt": "2026-12-21 13:51",
+  "reviewedAt": "2026-12-21 16:27",
   "report": { "name": "ZTEST_CODE", "source": "ztest_code.asprog", "date": "2026-12-21", "objectType": "ABAP Report" },
   "score": 5,
   "overall": {
-    "assessment": "The new LOOP over an empty table means the conversion and output never run. The loop variable is not used, and the earlier error-handling gap is still open.",
-    "highestPriority": "F5: LOOP AT lt_tab (line 14) iterates over lt_tab, which is never filled, so the program produces no output.",
+    "assessment": "The report activates without errors but does nothing: the LOOP runs over a table that is never filled, the loop variable is ignored, and the function call has no error handling.",
+    "highestPriority": "F5: LOOP AT lt_tab (line 14) iterates over lt_tab, which is never filled (line 11), so the conversion and the WRITE never run.",
     "qualityLevel": "Needs Improvement"
   },
   "changes": {
     "resolved": [],
-    "new": ["F5", "F6", "F7"],
-    "stillOpen": ["F1", "F2", "F3", "F4"],
-    "codeChanges": "Added lt_tab and the TYPES lv_value (lines 11-12). Wrapped the CALL FUNCTION and WRITE in LOOP AT lt_tab INTO DATA(lv_value) ... ENDLOOP (lines 14 and 25)."
+    "new": ["F8", "F9"],
+    "stillOpen": ["F5", "F6", "F1", "F2", "F3", "F4", "F7"],
+    "codeChanges": "No code changes since v002 (source identical). Compared with v001: added lt_tab and TYPES lv_value (lines 11-12), and wrapped CALL FUNCTION and WRITE in LOOP AT lt_tab INTO DATA(lv_value) ... ENDLOOP (lines 14 and 25)."
   },
   "findings": [
     {
       "id": "F5", "title": "Loop over an empty table means no output", "severity": "High", "category": "Reliability", "status": "Confirmed",
       "location": "Lines 11 and 14 (lt_tab, LOOP AT lt_tab)",
-      "problem": "lt_tab is declared empty (line 11) and nothing is appended before the LOOP (line 14). The loop body never runs, so the CALL FUNCTION and the WRITE are never executed.",
-      "why": "The program runs without error but prints nothing. The report result is wrong for the intended purpose (converting 3600 seconds).",
-      "solution": "Either remove the LOOP and convert the single value directly, or fill lt_tab with the values to convert before the LOOP.",
-      "riskCode": "11  Data:     lt_tab type standard TABLE OF f.\n14  LOOP AT lt_tab INTO DATA(lv_value).",
-      "fixCode": "DATA: lt_tab TYPE STANDARD TABLE OF f.\nAPPEND lv_sec TO lt_tab.\nLOOP AT lt_tab INTO DATA(lv_value)."
+      "problem": "lt_tab is declared on line 11 and nothing is appended before LOOP AT lt_tab on line 14. The loop body (lines 16-24) never runs.",
+      "why": "The program ends without error and prints nothing, so the intended conversion of 3600 seconds is never done.",
+      "solution": "Fill lt_tab before the loop (for example APPEND lv_sec TO lt_tab), or remove the loop and convert the single value directly.",
+      "riskCode": "11   Data:     lt_tab type standard TABLE OF f.\n14  LOOP AT lt_tab INTO DATA(lv_value).",
+      "fixCode": "DATA lt_tab TYPE STANDARD TABLE OF f WITH EMPTY KEY.\nAPPEND lv_sec TO lt_tab.\nLOOP AT lt_tab INTO DATA(lv_value)."
     },
     {
       "id": "F6", "title": "Loop variable is not used", "severity": "High", "category": "Code Quality", "status": "Confirmed",
       "location": "Lines 14-22 (LOOP AT ... INTO DATA(lv_value), CALL FUNCTION)",
-      "problem": "The call and the WRITE use lv_sec (line 18) and not lv_value. lv_value is declared by the LOOP and never read.",
-      "why": "Once lt_tab contains data, each pass converts the same value lv_sec instead of the current element, so the output repeats one result and ignores the table content.",
-      "solution": "Use lv_value as the input (p_zmeng = lv_value) and remove the unused loop variable if it is not needed.",
-      "riskCode": "18    p_zmeng  = lv_sec",
+      "problem": "The call passes lv_sec (line 18), not lv_value. lv_value is declared by the LOOP on line 14 and never read.",
+      "why": "Once lt_tab has data, every pass converts the same constant and calls the function module again for the same result. The table content is ignored.",
+      "solution": "Pass lv_value as p_zmeng and use it in the output.",
+      "riskCode": "18      p_zmeng  = lv_sec",
       "fixCode": "    p_zmeng  = lv_value"
-    },
-    {
-      "id": "F7", "title": "TYPES name matches a data object name", "severity": "Low", "category": "Code Quality", "status": "Confirmed",
-      "location": "Line 12 (Types: lv_value LIKE LINE OF lt_tab)",
-      "problem": "A TYPES declaration uses the name lv_value, which is also the name of the inline loop variable DATA(lv_value) on line 14. The type is not used anywhere else.",
-      "why": "The same name for a type and a variable is confusing, and the unused TYPES declaration adds clutter.",
-      "solution": "Remove the TYPES declaration if it is not needed, or rename it to a type name such as ty_value.",
-      "riskCode": "12   Types:    lv_value LIKE LINE OF lt_tab.",
-      "fixCode": "n/a"
     },
     {
       "id": "F1", "title": "No error handling for the unit conversion call", "severity": "Medium", "category": "Error Handling", "status": "Confirmed",
       "location": "Lines 16-22 (CALL FUNCTION '/MANAGE/UNIT_CONVERSION')",
-      "problem": "The function call still has no EXCEPTIONS clause and no sy-subrc check. Still open from v001.",
-      "why": "A failed conversion either stops the program or prints an unvalidated value.",
-      "solution": "Add EXCEPTIONS OTHERS = 1 and check sy-subrc before the WRITE statement.",
+      "problem": "The call has no EXCEPTIONS clause and sy-subrc is not checked before lv_aw is written on line 24.",
+      "why": "If the function raises a classic exception, the program ends with runtime error RAISE_EXCEPTION. Otherwise an unvalidated value is printed.",
+      "solution": "Add EXCEPTIONS (named exceptions from the signature, plus OTHERS) and check sy-subrc before the WRITE.",
       "riskCode": "16  CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n17    EXPORTING\n18      p_zmeng  = lv_sec\n19      p_zieme  = lv_from\n20      p_meins  = lv_to\n21    IMPORTING\n22      p_smenge = lv_aw.",
-      "fixCode": "CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n  EXPORTING\n    p_zmeng  = lv_value\n    p_zieme  = lv_from\n    p_meins  = lv_to\n  IMPORTING\n    p_smenge = lv_aw\n  EXCEPTIONS\n    OTHERS   = 1.\nIF sy-subrc <> 0.\n  WRITE: / 'Unit conversion failed.'.\n  CONTINUE.\nENDIF."
+      "fixCode": "CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n  EXPORTING\n    p_zmeng  = lv_value\n    p_zieme  = lv_from\n    p_meins  = lv_to\n  IMPORTING\n    p_smenge = lv_aw\n  EXCEPTIONS\n    OTHERS   = 1.\nIF sy-subrc <> 0.\n  WRITE: / 'Unit conversion failed for', lv_value.\n  CONTINUE.\nENDIF."
     },
     {
       "id": "F2", "title": "Unit keys and function interface cannot be verified", "severity": "Medium", "category": "Reliability", "status": "Potential risk",
       "location": "Lines 9-10 (lv_from, lv_to) and lines 16-22 (function interface)",
-      "problem": "The unit keys 'S' and 'AW' and the parameters of /MANAGE/UNIT_CONVERSION are not in the supplied code. Still open from v001.",
-      "why": "Wrong unit keys or parameter types would give wrong results or a failed call. Missing context: the function definition and the valid unit keys.",
-      "solution": "Check the function signature in SE37 and the unit keys in unit maintenance.",
-      "riskCode": "9   lv_from TYPE msehi VALUE 'S',\n10  lv_to   TYPE msehi VALUE 'AW'.",
+      "problem": "The unit keys 'S' and 'AW' are hard-coded as internal MSEHI values, and the actual parameter types (TYPE f, TYPE p LENGTH 13 DECIMALS 3) are passed without the formal types being known.",
+      "why": "If 'AW' is not maintained in T006, the conversion fails. If the formal parameter types are different, the call can end with CALL_FUNCTION_CONFLICT_TYPE. Missing context: the signature of /MANAGE/UNIT_CONVERSION (SE37) and the unit maintenance (T006/T006A).",
+      "solution": "Check the signature in SE37 and type the variables with the same DDIC types. Check the unit keys in T006, and use constants for them.",
+      "riskCode": "9         lv_from TYPE msehi VALUE 'S',\n10        lv_to   TYPE msehi VALUE 'AW'.",
       "fixCode": "n/a"
     },
     {
       "id": "F3", "title": "Float type for the input quantity", "severity": "Low", "category": "Reliability", "status": "Potential risk",
-      "location": "Line 7 (lv_sec TYPE f)",
-      "problem": "The input quantity is TYPE f. Still open from v001.",
-      "why": "Floating-point rounding may affect other inputs. The type expected by p_zmeng is not in the supplied code.",
-      "solution": "Use a type matching p_zmeng once the function interface is confirmed.",
-      "riskCode": "7   DATA: lv_sec  TYPE f VALUE 3600,",
+      "location": "Lines 7 and 11 (lv_sec TYPE f, lt_tab TABLE OF f)",
+      "problem": "The quantity and the table line type are binary floating point (TYPE f).",
+      "why": "Values that are not whole numbers can have rounding differences when converted to the packed result. The type expected by p_zmeng is not in the supplied code.",
+      "solution": "Use a packed or DDIC quantity type that matches p_zmeng once the signature is confirmed.",
+      "riskCode": "7   DATA: lv_sec  TYPE f VALUE 3600,\n11   Data:     lt_tab type standard TABLE OF f.",
       "fixCode": "n/a"
     },
     {
       "id": "F4", "title": "Output text hard-codes the input value", "severity": "Low", "category": "Best Practices", "status": "Confirmed",
       "location": "Line 24 (WRITE statement)",
-      "problem": "The text '3600 seconds in AW =' is a literal and does not follow lv_sec. Still open from v001.",
-      "why": "The output text goes out of date if the input changes.",
-      "solution": "Build the text from lv_value and the unit variables.",
+      "problem": "The literal '3600 seconds in AW =' does not follow the converted value or the units, and it is not a text symbol.",
+      "why": "The output is wrong as soon as the input changes, and the text cannot be translated.",
+      "solution": "Write the actual input value and the unit variables; use text symbols for fixed text.",
       "riskCode": "24  WRITE: / '3600 seconds in AW =', lv_aw.",
-      "fixCode": "WRITE: / lv_value, 'seconds in', lv_to, '=', lv_aw."
+      "fixCode": "WRITE: / lv_value, lv_from, '=', lv_aw, lv_to."
+    },
+    {
+      "id": "F7", "title": "Unused TYPES with a variable-style name", "severity": "Low", "category": "Code Quality", "status": "Confirmed",
+      "location": "Line 12 (Types: lv_value LIKE LINE OF lt_tab)",
+      "problem": "The type is named lv_value (variable prefix), is never used, and has the same name as the inline variable DATA(lv_value) on line 14.",
+      "why": "The same name for a type and a variable is confusing, and the declaration is dead code.",
+      "solution": "Remove the TYPES statement, or rename it to ty_value and use it.",
+      "riskCode": "12    Types:    lv_value LIKE LINE OF lt_tab.",
+      "fixCode": "n/a"
+    },
+    {
+      "id": "F8", "title": "Result variable not cleared per iteration", "severity": "Low", "category": "Reliability", "status": "Confirmed",
+      "location": "Lines 8, 22 and 24 (lv_aw)",
+      "problem": "lv_aw is declared once at the top (line 8) and is not cleared before each call inside the loop.",
+      "why": "If the call does not set p_smenge on a pass, the value from the previous pass is printed.",
+      "solution": "Add CLEAR lv_aw before the CALL FUNCTION.",
+      "riskCode": "22      p_smenge = lv_aw.\n24  WRITE: / '3600 seconds in AW =', lv_aw.",
+      "fixCode": "CLEAR lv_aw.\nCALL FUNCTION '/MANAGE/UNIT_CONVERSION'"
+    },
+    {
+      "id": "F9", "title": "Inconsistent formatting and no event block", "severity": "Low", "category": "Best Practices", "status": "Confirmed",
+      "location": "Lines 1-25",
+      "problem": "Keyword case and indentation are mixed (' Data:' line 11, '  Types:' line 12, unindented loop body), the header comment is empty (line 4), and there is no START-OF-SELECTION.",
+      "why": "This makes the report harder to read and maintain.",
+      "solution": "Run Pretty Printer, fill in the header, and add START-OF-SELECTION before the processing logic.",
+      "riskCode": "4   *&\n11   Data:     lt_tab type standard TABLE OF f.\n12    Types:    lv_value LIKE LINE OF lt_tab.",
+      "fixCode": "DATA lt_tab TYPE STANDARD TABLE OF f WITH EMPTY KEY.\n\nSTART-OF-SELECTION."
     }
   ],
   "correctedCode": [
-    { "title": "F5/F6: Convert the value inside the loop", "code": "DATA: lt_tab TYPE STANDARD TABLE OF f.\nAPPEND lv_sec TO lt_tab.\n\nLOOP AT lt_tab INTO DATA(lv_value).\n  CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n    EXPORTING\n      p_zmeng  = lv_value\n      p_zieme  = lv_from\n      p_meins  = lv_to\n    IMPORTING\n      p_smenge = lv_aw\n    EXCEPTIONS\n      OTHERS   = 1.\n  IF sy-subrc <> 0.\n    WRITE: / 'Unit conversion failed.'.\n    CONTINUE.\n  ENDIF.\n  WRITE: / lv_value, 'seconds in', lv_to, '=', lv_aw.\nENDLOOP." }
+    { "title": "F5/F6/F1/F8/F4: Convert each table value with error handling", "code": "DATA lt_tab TYPE STANDARD TABLE OF f WITH EMPTY KEY.\n\nSTART-OF-SELECTION.\n  APPEND lv_sec TO lt_tab.\n\n  LOOP AT lt_tab INTO DATA(lv_value).\n    CLEAR lv_aw.\n    CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n      EXPORTING\n        p_zmeng  = lv_value\n        p_zieme  = lv_from\n        p_meins  = lv_to\n      IMPORTING\n        p_smenge = lv_aw\n      EXCEPTIONS\n        OTHERS   = 1.\n    IF sy-subrc <> 0.\n      WRITE: / 'Unit conversion failed for', lv_value.\n      CONTINUE.\n    ENDIF.\n    WRITE: / lv_value, lv_from, '=', lv_aw, lv_to.\n  ENDLOOP." }
   ],
   "optimization": [
     "Fill lt_tab before the loop, or remove the loop (F5).",
-    "Use lv_value in the CALL FUNCTION and the WRITE (F6).",
-    "Add error handling for the call (F1).",
-    "Remove or rename the unused TYPES declaration (F7)."
+    "Pass lv_value to the function module so each pass converts its own value (F6).",
+    "Add EXCEPTIONS and a sy-subrc check (F1), and clear lv_aw before each call (F8).",
+    "If the conversion factor is the same for every row, call the function once and multiply, instead of calling it once per row.",
+    "Confirm the function signature and the unit keys, then align the variable types (F2, F3).",
+    "Remove the unused TYPES statement and run Pretty Printer (F7, F9)."
   ],
   "tests": [
-    "Run with an empty table and check whether the program reports that no values were converted (F5).",
-    "Run with one value (3600) and check that the output is '3600 seconds in AW = ...' (F5, F6).",
-    "Run with two different values and check that each output line uses its own value (F6).",
-    "Run with an invalid unit key and check the 'Unit conversion failed' message (F1, F2)."
+    "Run with an empty table: no dump, and a clear 'no values' outcome (F5).",
+    "Run with one value 3600: one line with the converted AW value (F5, F6, F4).",
+    "Run with two different values: each line shows its own input and result (F6, F8).",
+    "Run with an invalid target unit: the 'Unit conversion failed' message is shown and there is no dump (F1, F2).",
+    "Run with a value that is not a whole number (for example 1.1): check the rounding of the result (F3).",
+    "Run ATC / extended program check: no type conflict on the function call (F2)."
   ],
-  "verdict": { "summary": "Needs improvement. The LOOP over an empty table means the program prints nothing (F5), and the loop variable is ignored (F6). Both are High findings. Error handling (F1) and the unit interface (F2) are still open from v001. No source changes were made." }
+  "verdict": { "summary": "Needs improvement. The report activates, but it prints nothing because the loop runs over an empty table (F5), and the loop variable is ignored (F6). Error handling (F1) and the unit/function interface (F2) are still open. The source was not changed." }
 }
 
 </script>
@@ -330,7 +346,7 @@ function render() {
   const f = DATA.findings || [];
 
   $("title").textContent = r.name ? r.name + " - Code Review Dashboard" : "Code Review Dashboard";
-  $("meta").textContent = [r.source, r.date, r.objectType, DATA.version ? "Version " + DATA.version : ""].filter(Boolean).join("  |  ");
+  $("meta").textContent = [r.source, r.date, r.objectType].filter(Boolean).join("  |  ");
   document.title = $("title").textContent;
 
   const confirmed = f.filter(x => x.status === "Confirmed").length;
@@ -338,7 +354,6 @@ function render() {
   const critHigh = f.filter(x => x.severity === "Critical" || x.severity === "High").length;
   const kpis = [
     ["Quality score", (DATA.score ?? "-") + " / 10"],
-    ["Version", DATA.version || "-"],
     ["Total findings", f.length],
     ["Confirmed", confirmed],
     ["Potential risk", potential],
@@ -379,22 +394,6 @@ function render() {
   $("fSev").value = keepSev;
   $("fStatus").value = statuses.includes(keepSt) ? keepSt : "";
   applyFilters();
-
-  const ch = DATA.changes;
-  const findingLabel = id => {
-    const x = f.find(y => String(y.id) === String(id));
-    return esc(id) + (x ? ": " + esc(x.title) : "");
-  };
-  const chList = (label, ids, cls) => {
-    const n = (ids || []).length;
-    return `<div class="chg ${cls}"><h3>${label} (${n})</h3>` +
-      (n ? "<ul>" + ids.map(i => `<li>${findingLabel(i)}</li>`).join("") + "</ul>"
-         : "<p class='count-note'>None.</p>") + "</div>";
-  };
-  $("changes").innerHTML = ch
-    ? `<div class="chgGrid">${chList("New", ch.new, "new")}${chList("Resolved", ch.resolved, "resolved")}${chList("Still open", ch.stillOpen, "open")}</div>` +
-      (ch.codeChanges ? `<p>${esc(ch.codeChanges)}</p>` : "")
-    : "<p class='count-note'>First review - no previous version to compare.</p>";
 
   const o = DATA.overall || {};
   $("overall").innerHTML =
@@ -476,7 +475,7 @@ pre{font-family:Consolas,monospace;font-size:9pt;background:#f4f4f4;border:1px s
 .risk{color:#c92a2a;font-weight:bold} .fix{color:#2b8a3e;font-weight:bold}
 </style></head><body>`;
   h += `<h1>${esc(r.name || "")} - Code Review Report</h1>`;
-  h += `<p>${esc([r.source, r.date, r.objectType, DATA.version ? "Version " + DATA.version : ""].filter(Boolean).join(" | "))}</p>`;
+  h += `<p>${esc([r.source, r.date, r.objectType].filter(Boolean).join(" | "))}</p>`;
   h += `<h2>1. Overall Assessment</h2>${o.assessment ? `<p>${esc(o.assessment)}</p>` : ""}<table>` +
        `${row("Highest-priority confirmed issue", o.highestPriority)}${row("Quality level", o.qualityLevel)}` +
        `${row("Quality score", (DATA.score ?? "-") + " / 10")}</table>`;
