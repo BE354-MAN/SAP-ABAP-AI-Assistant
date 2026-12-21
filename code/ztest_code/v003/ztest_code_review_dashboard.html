@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Review Dashboard</title>
+<style>
+  :root {
+    --bg:#070a08; --bg2:#0c120e; --card:#111914; --card2:#16211a; --line:#1f3326;
+    --text:#e3f2e8; --muted:#8aa595; --green:#22c55e; --green2:#16a34a; --glow:rgba(34,197,94,.35);
+    --navy:#22c55e; --risk:#f87171; --fix:#4ade80;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font-family: "Segoe UI", Calibri, Arial, sans-serif; color:var(--text);
+         background: radial-gradient(1200px 600px at 10% -10%, #0f2a18 0%, transparent 60%),
+                     radial-gradient(900px 500px at 110% 10%, #0b2414 0%, transparent 55%), var(--bg);
+         min-height:100vh; }
+  header { position:sticky; top:0; z-index:10; padding:16px 32px; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;
+           background:linear-gradient(90deg, #000 0%, #06140b 55%, #0b3d1f 100%);
+           border-bottom:1px solid var(--green2); box-shadow:0 4px 24px rgba(0,0,0,.6); }
+  .brand { display:flex; align-items:center; gap:16px; }
+  .brand img { height:52px; width:52px; object-fit:contain; background:#fff; border-radius:50%; padding:3px;
+               box-shadow:0 0 0 2px var(--green), 0 0 18px var(--glow); }
+  header h1 { margin:0 0 2px; font-size:22px; font-weight:600; letter-spacing:.3px; }
+  header h1::after { content:""; display:block; width:56px; height:3px; margin-top:6px; border-radius:2px; background:var(--green); box-shadow:0 0 10px var(--glow); }
+  header .meta { font-size:12px; color:var(--muted); margin-top:6px; }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .toolbar button, .toolbar label.btn { background:transparent; color:var(--green); border:1px solid var(--green2); border-radius:999px;
+           padding:7px 14px; font-size:13px; font-weight:600; cursor:pointer; transition:all .2s; }
+  .toolbar button:hover, .toolbar label.btn:hover { background:var(--green); color:#03140a; box-shadow:0 0 14px var(--glow); }
+  #btnWord { background:var(--green); color:#03140a; }
+  .toolbar input[type=file] { display:none; }
+  .live { font-size:12px; padding:4px 12px; border-radius:999px; background:#1c241f; color:var(--muted); border:1px solid var(--line); }
+  .live.on { background:#0f2a18; color:var(--green); border-color:var(--green2); animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 var(--glow); } 50% { box-shadow:0 0 0 6px transparent; } }
+  main { padding:28px 32px 48px; max-width:1240px; margin:0 auto; }
+  .empty { background:var(--card); border:1px dashed var(--green2); padding:40px; text-align:center; color:var(--muted); border-radius:14px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:22px; }
+  .kpi { background:linear-gradient(160deg, var(--card2), var(--card)); border:1px solid var(--line); border-radius:14px; padding:16px 18px;
+         position:relative; overflow:hidden; transition:transform .2s, border-color .2s; }
+  .kpi::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--green); box-shadow:0 0 12px var(--glow); }
+  .kpi:hover { transform:translateY(-2px); border-color:var(--green2); }
+  .kpi .val { font-size:30px; font-weight:700; color:var(--green); text-shadow:0 0 14px var(--glow); }
+  .kpi .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; margin-top:2px; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; margin-bottom:22px; }
+  .card { background:linear-gradient(160deg, var(--card2), var(--card)); border:1px solid var(--line); border-radius:14px; padding:18px; }
+  .card h2 { font-size:14px; color:var(--green); margin:0 0 14px; text-transform:uppercase; letter-spacing:.8px; }
+  .bar-row { display:flex; align-items:center; gap:10px; margin:10px 0; font-size:13px; }
+  .bar-row .name { width:70px; color:var(--muted); }
+  .bar-track { flex:1; background:#0a100c; border:1px solid var(--line); border-radius:999px; height:14px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:999px; transition:width .6s ease; }
+  .bar-row .count { width:28px; text-align:right; font-weight:600; }
+  .donut-wrap { display:flex; gap:22px; align-items:center; flex-wrap:wrap; }
+  .donut { width:150px; height:150px; border-radius:50%; position:relative; flex-shrink:0; background:#1c241f; box-shadow:0 0 24px rgba(0,0,0,.5); }
+  .donut::after { content:""; position:absolute; top:30px; left:30px; width:90px; height:90px; background:var(--card); border-radius:50%; box-shadow:inset 0 0 12px rgba(0,0,0,.6); }
+  .legend div { font-size:13px; margin:5px 0; }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:8px; }
+  .filters { display:flex; gap:12px; align-items:center; margin:8px 0 14px; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+  .filters select, .filters button { background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:5px 10px; font-size:12px; }
+  .filters button { cursor:pointer; }
+  .filters button:hover, .filters select:hover { border-color:var(--green2); }
+  .finding { background:var(--card); border:1px solid var(--line); border-left:4px solid #999; border-radius:12px; margin-bottom:10px; padding:14px 16px; transition:border-color .2s, box-shadow .2s; }
+  .finding:hover { box-shadow:0 0 0 1px var(--line), 0 6px 20px rgba(0,0,0,.4); }
+  .finding[open] { background:var(--card2); }
+  .finding summary { cursor:pointer; font-weight:600; list-style:none; }
+  .finding summary::-webkit-details-marker { display:none; }
+  .finding summary::before { content:"\25B8"; color:var(--green); margin-right:8px; display:inline-block; transition:transform .2s; }
+  .finding[open] summary::before { transform:rotate(90deg); }
+  .finding .sub { display:block; font-size:12px; font-weight:normal; color:var(--muted); margin:4px 0 0 18px; }
+  .finding .body { margin-top:12px; font-size:13px; line-height:1.55; }
+  .finding .body p { margin:6px 0; }
+  .finding .body b { color:var(--green); }
+  .badge { display:inline-block; font-size:11px; padding:2px 10px; border-radius:999px; color:#fff; margin-right:6px; font-weight:700; }
+  .status { display:inline-block; font-size:11px; padding:2px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted); font-weight:normal; margin-right:6px; }
+  .codes { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:12px; margin-top:12px; }
+  .codebox h4 { margin:0 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.6px; }
+  .codebox.risk h4 { color:var(--risk); }
+  .codebox.fix h4 { color:var(--fix); }
+  .codebox.risk pre { border-left:3px solid var(--risk); background:#1a0f10; }
+  .codebox.fix pre { border-left:3px solid var(--fix); background:#0b1a10; }
+  pre { background:#050806; color:#c8f5d6; border:1px solid var(--line); padding:12px; font-family:Consolas, "Cascadia Code", monospace; font-size:12px; white-space:pre-wrap; border-radius:8px; margin:0; }
+  .section { margin-top:28px; }
+  .section h2 { color:var(--green); font-size:16px; text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .section h3 { color:var(--text); }
+  .section ol li { margin:4px 0; }
+  .section ol li::marker { color:var(--green); font-weight:700; }
+  .chgGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-top:14px; }
+  .chg { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .chg h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.6px; }
+  .chg ul { margin:0; padding-left:18px; font-size:13px; }
+  .chg.new h3 { color:#f97316; } .chg.resolved h3 { color:var(--green); } .chg.open h3 { color:#eab308; }
+  .hidden { display:none !important; }
+  .count-note { font-size:12px; color:var(--muted); }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:#1f3326; border-radius:6px; }
+  ::-webkit-scrollbar-thumb:hover { background:var(--green2); }
+  @media print {
+    body { background:#fff; color:#000; }
+    header { position:static; }
+    header .toolbar, .filters { display:none; }
+    details.finding { break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img id="logo" alt="Logo" src="data:image/jpeg;base64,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/bwRTrQav8ySki1BDUZfbLmWGr7O1Tyeqeb2cWrX9g6ga2xEtGOlP32lyXaABevWFl/LK5V2BAAAUQhc7HMMn7Oqyx2rg8DpOz/U7x+TS9J4TbO2fbPDbTvn0g2Otcg229qQAAAaBHDaW6oYdzvKClfcJT/86VMxDJh1zV8ZPieQ2gd7ArwvXomqENS81u9cvaL3GqCzfHDvs7DPLdeFAriAnSFwQ9rvqdrPaeX0cJPPbSlVQDWn+Qndy0QzsstE0E3eRLTERJrmfbGakQ6aP48PObf6/gN0TXt0Q6QJvsVhdc78qgl0o9kuvyPh64Vd1Dul1MSyAKcCe2GXmyDS1zZelXE2UC3pieI34e/+3hdTcJdzWvdqXUWNKqK6Oarqe4nxFsINu2UbUp6TlEkbNa2uDstB7mcVnGYXZC26PXlAEVAnRy12jpSqei/YpDa9eSPqOUKBrVfwB9ysnnD2nMxXhKrnAiawAcykULoiVfzUtk6CkpZElxwgrFjF+lw0nmNs7R9s8dtO/fSObJq5Zs+bSC8K2wPQnKc7zcDf4LnLAB8TzWzLnNMS1T/j7TxG0VhE0A9SuTM+BOVHoMwapczvWfzh33/ERqDMKrUa/wBWn5m9yjZTw0D07QJWJZRcknL4Mqzs1cBU7fK9xDgeX8khV80A6BGkb9ZyteXg85t/r2eX6tkqf2GHQ10dL0vTh7i/lbHpwz1J+QDSE46u0NoS4zlbUq5ZE9Ll7cMNr2pNbycLcuvfS/vB2gYXQsVkgFcrmotNPQcMcE2Rw+SvRubMVx9+h9XMwUqObuvNgdop7Ejq4a/pEV86vPrPBgDZQLepWEG7mIagaCxIrMnX964uTYpwH89uAkOrQOG4d4zlbU1XEoFjujVUEb9CsSUNVr+1cIL+mJhKtEqBWg87R8TDJSJzGLTCWqW/1KSHlaJ0eUz2nYfVwIOULBwDIozQZYcDPXA1y3qMzTOuWQHkFa20TJY+8qg09oeFxXMZoCxkq7gztxcThuZv3x0YE1feeAGuqPNrj5ZWgym03pwRC1YhlVSC7dT3lUJLz0/D/wCz7//aAAwDAQACAAMAAAAQ888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888xh1x55x5+591x089+xx18x5y111xxG18888888SwOjc7F1cxjks4UwbJr1sgkiE+Gch718888888fiyZfXbAwQPijBjJsrc98GThqr2TqYN8888888wd6e6774y8h2jz+2yU3Twbtxbb83ym1sT88888Up5l+4BsJ1iIwmGuUAPKCT981pzYLqft+88888Hu1scJcO38bsBuPgNt5h8wB9j9fy8OuID888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888/8QAIxEBAQEAAwACAgEFAAAAAAAAAQARITFBEFEwcSBhcICBwf/aAAgBAwEBPxD/ABZ2WUIRtty232w2haW+Wh8IIdsQjDsO/ChDtgh2UIdt2EbH3HP4NlOU/UhyEofE75qH1K5hhBEbgH0kqfJb/S49/wBLAjxLTHsGxDgZOi9N2fubH1lzsVudJ1HIcD50Pwg8RcI3KsqJzO9JbL3IjHkshvMqNWtM0vbhLKmanOmTSu59q92aV3EEwanw+BaJ0q8scy+zcd4k0vuba9smldzb323K+xx+AuEfSB+BBkKxgpsXWAufCmWc3yGckGIBrAGsXeDlBSCORPmxuQHId5JXAsQhhZgSQIfcXe5Glm/kuMO8PqN4JyE6nuv6/A3geyR0zyQLY5nhKuQmOS4aXJ5A8bvum8THjDSMnC8nhVWA3/Ed/wBWcY8ZamwD4aXgbk3NeXV/f8u0IA4IB1L+WJB7sGQ9ynJADCe4WBxAOhB2jqQDoSbw2eQAYQDoWC7Y3ZRqQZJXbOdgCzmQHRIPMAdWIBh/cH//xAAgEQEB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">
+    <div>
+      <h1 id="title">Code Review Dashboard</h1>
+      <div class="meta" id="meta">No report loaded</div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <button id="btnWord" title="Download the review as a Word document">&#11015; Download Word</button>
+    <button id="btnJson" title="Download the review data as JSON">&#11015; Download JSON</button>
+    <button id="btnPrint" title="Print or save as PDF">Print / PDF</button>
+    <label class="btn" title="Open a review_data.json file once">Open JSON<input type="file" id="fileInput" accept=".json,application/json"></label>
+    <button id="btnLive" title="Watch a review_data.json file and refresh automatically when it changes">Go live</button>
+    <span class="live" id="liveState">Static</span>
+  </div>
+</header>
+
+<main>
+  <div id="empty" class="empty">
+    Choose a <b>review_data.json</b> file (Open JSON / Go live) to show the dashboard for that report.
+    This one template works for every report.
+  </div>
+
+  <div id="content" class="hidden">
+    <section class="kpis" id="kpis"></section>
+
+    <div class="grid2">
+      <div class="card"><h2>Findings by severity</h2><div id="sevBars"></div></div>
+      <div class="card">
+        <h2>Findings by category</h2>
+        <div class="donut-wrap">
+          <div class="donut" id="donut"></div>
+          <div class="legend" id="donutLegend"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Findings</h2>
+      <div class="filters">
+        <label>Severity <select id="fSev"></select></label>
+        <label>Status <select id="fStatus"></select></label>
+        <button id="btnExpand">Expand all</button>
+        <button id="btnCollapse">Collapse all</button>
+        <span class="count-note" id="findingCount"></span>
+      </div>
+      <div id="findings"></div>
+    </div>
+
+    <div class="section"><h2>Changes from previous version</h2><div id="changes"></div></div>
+    <div class="section"><h2>Overall assessment</h2><div id="overall"></div></div>
+    <div class="section"><h2>Corrected code</h2><div id="corrected"></div></div>
+    <div class="section"><h2>Optimization recommendations</h2><div id="optimization"></div></div>
+    <div class="section"><h2>Suggested test cases</h2><div id="tests"></div></div>
+    <div class="section"><h2>Final verdict</h2><div id="verdict"></div></div>
+  </div>
+</main>
+
+<!-- Optional: paste a review_data.json here to embed the data in this file -->
+<script id="review-data" type="application/json">
+{
+  "version": "v003",
+  "reviewedAt": "2026-12-21 16:45",
+  "report": { "name": "ZTEST_CODE", "source": "ztest_code.asprog", "date": "2026-12-21", "objectType": "ABAP Report" },
+  "score": 7,
+  "overall": {
+    "assessment": "With the loop commented out, the report runs the conversion once and prints the result again. The main remaining gap is the missing error handling around the custom function call.",
+    "highestPriority": "F1: CALL FUNCTION '/MANAGE/UNIT_CONVERSION' (lines 16-22) has no EXCEPTIONS clause and no sy-subrc check.",
+    "qualityLevel": "Good"
+  },
+  "changes": {
+    "resolved": ["F5", "F6", "F7", "F8"],
+    "new": ["F10"],
+    "stillOpen": ["F1", "F2", "F3", "F4", "F9"],
+    "codeChanges": "Commented out the lt_tab declaration and TYPES lv_value (lines 11-12), LOOP AT lt_tab (line 14) and ENDLOOP (line 25). The CALL FUNCTION and WRITE now run once, outside a loop."
+  },
+  "findings": [
+    {
+      "id": "F1", "title": "No error handling for the unit conversion call", "severity": "Medium", "category": "Error Handling", "status": "Confirmed",
+      "location": "Lines 16-22 (CALL FUNCTION '/MANAGE/UNIT_CONVERSION')",
+      "problem": "The call has no EXCEPTIONS clause and sy-subrc is not checked before lv_aw is written on line 24.",
+      "why": "If the function raises a classic exception, the program ends with runtime error RAISE_EXCEPTION. Otherwise an unvalidated value (initial 0.000) is printed as if it were a result.",
+      "solution": "Add EXCEPTIONS (named exceptions from the signature, plus OTHERS) and check sy-subrc before the WRITE.",
+      "riskCode": "16  CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n17    EXPORTING\n18      p_zmeng  = lv_sec\n19      p_zieme  = lv_from\n20      p_meins  = lv_to\n21    IMPORTING\n22      p_smenge = lv_aw.",
+      "fixCode": "CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n  EXPORTING\n    p_zmeng  = lv_sec\n    p_zieme  = lv_from\n    p_meins  = lv_to\n  IMPORTING\n    p_smenge = lv_aw\n  EXCEPTIONS\n    OTHERS   = 1.\nIF sy-subrc <> 0.\n  WRITE: / 'Unit conversion failed.'.\n  RETURN.\nENDIF."
+    },
+    {
+      "id": "F2", "title": "Unit keys and function interface cannot be verified", "severity": "Medium", "category": "Reliability", "status": "Potential risk",
+      "location": "Lines 9-10 (lv_from, lv_to) and lines 16-22 (function interface)",
+      "problem": "The unit keys 'S' and 'AW' are hard-coded as internal MSEHI values, and TYPE f / TYPE p LENGTH 13 DECIMALS 3 are passed without the formal parameter types being known.",
+      "why": "If 'AW' is not maintained in T006, the conversion fails. If the formal types differ, the call can end with CALL_FUNCTION_CONFLICT_TYPE. Missing context: the signature of /MANAGE/UNIT_CONVERSION (SE37) and the unit maintenance (T006/T006A).",
+      "solution": "Check the signature in SE37 and type the variables with the same DDIC types. Check the unit keys in T006 and use constants for them.",
+      "riskCode": "9         lv_from TYPE msehi VALUE 'S',\n10        lv_to   TYPE msehi VALUE 'AW'.",
+      "fixCode": "n/a"
+    },
+    {
+      "id": "F3", "title": "Float type for the input quantity", "severity": "Low", "category": "Reliability", "status": "Potential risk",
+      "location": "Line 7 (lv_sec TYPE f)",
+      "problem": "The input quantity is binary floating point (TYPE f).",
+      "why": "Values that are not whole numbers can have rounding differences when converted to the packed result. The type expected by p_zmeng is not in the supplied code.",
+      "solution": "Use a packed or DDIC quantity type that matches p_zmeng once the signature is confirmed.",
+      "riskCode": "7   DATA: lv_sec  TYPE f VALUE 3600,",
+      "fixCode": "n/a"
+    },
+    {
+      "id": "F4", "title": "Output text hard-codes the input value", "severity": "Low", "category": "Best Practices", "status": "Confirmed",
+      "location": "Line 24 (WRITE statement)",
+      "problem": "The literal '3600 seconds in AW =' does not follow lv_sec or the unit variables, and it is not a text symbol.",
+      "why": "The output is wrong as soon as the input changes, and the text cannot be translated.",
+      "solution": "Write lv_sec and the unit variables; use text symbols for fixed text.",
+      "riskCode": "24  WRITE: / '3600 seconds in AW =', lv_aw.",
+      "fixCode": "WRITE: / lv_sec EXPONENT 0 DECIMALS 0, lv_from, '=', lv_aw, lv_to."
+    },
+    {
+      "id": "F9", "title": "Empty header and no event block", "severity": "Low", "category": "Best Practices", "status": "Confirmed",
+      "location": "Line 4 (header) and lines 16-24 (processing logic)",
+      "problem": "The header comment is empty (line 4) and the processing logic is not placed under START-OF-SELECTION.",
+      "why": "The purpose of the report is not documented, and the code runs in the implicit event block, which is harder to extend.",
+      "solution": "Describe the report in the header and add START-OF-SELECTION before the CALL FUNCTION.",
+      "riskCode": "4   *&",
+      "fixCode": "START-OF-SELECTION.\n  CALL FUNCTION '/MANAGE/UNIT_CONVERSION'"
+    },
+    {
+      "id": "F10", "title": "Commented-out code left in the source", "severity": "Low", "category": "Code Quality", "status": "Confirmed",
+      "location": "Lines 11-12, 14 and 25",
+      "problem": "The old lt_tab declaration, the TYPES statement, LOOP AT and ENDLOOP are kept as comments.",
+      "why": "Dead code makes the report harder to read. Version history in the repository already keeps the old code (v002).",
+      "solution": "Delete the commented-out lines.",
+      "riskCode": "11  * Data:     lt_tab type standard TABLE OF f.\n12  *  Types:    lv_value LIKE LINE OF lt_tab.\n14  *LOOP AT lt_tab INTO DATA(lv_value).\n25  * ENDLOOP.",
+      "fixCode": "n/a"
+    }
+  ],
+  "correctedCode": [
+    { "title": "F1/F4/F9/F10: Single conversion with error handling", "code": "REPORT ztest_code.\n\nDATA: lv_sec  TYPE f VALUE 3600,\n      lv_aw   TYPE p LENGTH 13 DECIMALS 3,\n      lv_from TYPE msehi VALUE 'S',\n      lv_to   TYPE msehi VALUE 'AW'.\n\nSTART-OF-SELECTION.\n  CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n    EXPORTING\n      p_zmeng  = lv_sec\n      p_zieme  = lv_from\n      p_meins  = lv_to\n    IMPORTING\n      p_smenge = lv_aw\n    EXCEPTIONS\n      OTHERS   = 1.\n  IF sy-subrc <> 0.\n    WRITE: / 'Unit conversion failed.'.\n    RETURN.\n  ENDIF.\n  WRITE: / lv_sec EXPONENT 0 DECIMALS 0, lv_from, '=', lv_aw, lv_to." }
+  ],
+  "optimization": [
+    "Add EXCEPTIONS and a sy-subrc check to the function call (F1).",
+    "Confirm the function signature and unit keys, then align the variable types (F2, F3).",
+    "Build the output from the variables instead of a literal (F4).",
+    "Delete the commented-out code and add START-OF-SELECTION and a header description (F9, F10)."
+  ],
+  "tests": [
+    "Run as is: one line with the converted AW value for 3600 s (F1, F4).",
+    "Run with an invalid target unit (for example 'XX'): a 'Unit conversion failed' message and no dump (F1, F2).",
+    "Change lv_sec to 7200: the output text shows 7200 and the matching result (F4).",
+    "Run with a value that is not a whole number (for example 1.1): check the rounding (F3).",
+    "Run ATC / extended program check: no type conflict on the call (F2)."
+  ],
+  "verdict": { "summary": "Good. Removing the loop fixed both High findings from v002 (F5, F6) and the related F7 and F8. Error handling (F1) and the unit/function interface (F2) are still open, and commented-out code should be removed (F10). The source was not changed by this review." }
+}
+
+</script>
+
+<script>
+const SEV = [
+  { key: "Critical", color: "#ef4444" },
+  { key: "High", color: "#f97316" },
+  { key: "Medium", color: "#eab308" },
+  { key: "Low", color: "#22c55e" }
+];
+const PALETTE = ["#22c55e", "#06b6d4", "#a3e635", "#eab308", "#10b981", "#f97316", "#14b8a6", "#65a30d"];
+const POLL_MS = 3000;
+let DATA = null;
+let liveHandle = null, liveTimer = null, liveLastModified = 0, liveLastText = "";
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s === undefined || s === null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function sevColor(s) { const f = SEV.find(x => x.key === s); return f ? f.color : "#777"; }
+function sevRank(s) { const i = SEV.findIndex(x => x.key === s); return i < 0 ? 99 : i; }
+function countBy(arr, fn) {
+  const m = {};
+  arr.forEach(x => { const k = fn(x) || "Unspecified"; m[k] = (m[k] || 0) + 1; });
+  return m;
+}
+function field(label, value) { return value ? `<p><b>${esc(label)}:</b> ${esc(value)}</p>` : ""; }
+function listHtml(arr) {
+  return (arr && arr.length)
+    ? "<ol>" + arr.map(x => `<li>${esc(x)}</li>`).join("") + "</ol>"
+    : "<p class='count-note'>None provided.</p>";
+}
+// Code at risk: explicit riskCode, or line ranges cut from DATA.sourceLines (build_review_outputs.py), or legacy evidence.
+function riskCodeOf(x) {
+  if (x.riskCode) return x.riskCode;
+  const src = DATA && DATA.sourceLines;
+  if (Array.isArray(x.ranges) && x.ranges.length && Array.isArray(src)) {
+    const width = String(Math.max(...x.ranges.map(r => r[1]))).length;
+    return x.ranges.map(([s, e]) => {
+      const out = [];
+      for (let n = s; n <= e; n++) out.push(String(n).padStart(width, " ") + "  " + (src[n - 1] ?? ""));
+      return out.join("\n");
+    }).join("\n...\n");
+  }
+  return x.evidence || "";
+}
+function fixCodeOf(x) { return x.fixCode || x.fix || ""; }
+function baseName() {
+  const r = (DATA && DATA.report) || {};
+  return (r.name || "review").replace(/[^\w.-]+/g, "_").toLowerCase();
+}
+
+function loadData(obj) {
+  if (!obj || !Array.isArray(obj.findings)) throw new Error("JSON has no 'findings' array");
+  DATA = obj;
+  $("empty").classList.add("hidden");
+  $("content").classList.remove("hidden");
+  render();
+}
+
+function render() {
+  const r = DATA.report || {};
+  const f = DATA.findings || [];
+
+  $("title").textContent = r.name ? r.name + " - Code Review Dashboard" : "Code Review Dashboard";
+  $("meta").textContent = [r.source, r.date, r.objectType, DATA.version ? "Version " + DATA.version : ""].filter(Boolean).join("  |  ");
+  document.title = $("title").textContent;
+
+  const confirmed = f.filter(x => x.status === "Confirmed").length;
+  const potential = f.filter(x => x.status === "Potential risk").length;
+  const critHigh = f.filter(x => x.severity === "Critical" || x.severity === "High").length;
+  const kpis = [
+    ["Quality score", (DATA.score ?? "-") + " / 10"],
+    ["Version", DATA.version || "-"],
+    ["Total findings", f.length],
+    ["Confirmed", confirmed],
+    ["Potential risk", potential],
+    ["Critical / High", critHigh]
+  ];
+  $("kpis").innerHTML = kpis.map(([l, v]) =>
+    `<div class="kpi"><div class="val">${esc(v)}</div><div class="lbl">${esc(l)}</div></div>`).join("");
+
+  const sc = countBy(f, x => x.severity);
+  const max = Math.max(1, ...SEV.map(s => sc[s.key] || 0));
+  $("sevBars").innerHTML = SEV.map(s => {
+    const n = sc[s.key] || 0;
+    return `<div class="bar-row"><span class="name">${s.key}</span>` +
+      `<div class="bar-track"><div class="bar-fill" style="width:${(n / max) * 100}%;background:${s.color}"></div></div>` +
+      `<span class="count">${n}</span></div>`;
+  }).join("");
+
+  const cc = countBy(f, x => x.category);
+  const cats = Object.keys(cc);
+  const total = f.length || 1;
+  let acc = 0;
+  const stops = cats.map((c, i) => {
+    const start = (acc / total) * 100;
+    acc += cc[c];
+    const end = (acc / total) * 100;
+    return `${PALETTE[i % PALETTE.length]} ${start}% ${end}%`;
+  });
+  $("donut").style.background = cats.length ? `conic-gradient(${stops.join(",")})` : "#1c241f";
+  $("donutLegend").innerHTML = cats.map((c, i) =>
+    `<div><span class="sw" style="background:${PALETTE[i % PALETTE.length]}"></span>${esc(c)}: ${cc[c]}</div>`).join("")
+    || "<div>No findings</div>";
+
+  // keep the user's filter selection across live refreshes
+  const keepSev = $("fSev").value, keepSt = $("fStatus").value;
+  $("fSev").innerHTML = '<option value="">All</option>' + SEV.map(s => `<option>${s.key}</option>`).join("");
+  const statuses = [...new Set(f.map(x => x.status).filter(Boolean))];
+  $("fStatus").innerHTML = '<option value="">All</option>' + statuses.map(s => `<option>${esc(s)}</option>`).join("");
+  $("fSev").value = keepSev;
+  $("fStatus").value = statuses.includes(keepSt) ? keepSt : "";
+  applyFilters();
+
+  const ch = DATA.changes;
+  const findingLabel = id => {
+    const x = f.find(y => String(y.id) === String(id));
+    return esc(id) + (x ? ": " + esc(x.title) : "");
+  };
+  const chList = (label, ids, cls) => {
+    const n = (ids || []).length;
+    return `<div class="chg ${cls}"><h3>${label} (${n})</h3>` +
+      (n ? "<ul>" + ids.map(i => `<li>${findingLabel(i)}</li>`).join("") + "</ul>"
+         : "<p class='count-note'>None.</p>") + "</div>";
+  };
+  $("changes").innerHTML = ch
+    ? `<div class="chgGrid">${chList("New", ch.new, "new")}${chList("Resolved", ch.resolved, "resolved")}${chList("Still open", ch.stillOpen, "open")}</div>` +
+      (ch.codeChanges ? `<p>${esc(ch.codeChanges)}</p>` : "")
+    : "<p class='count-note'>First review - no previous version to compare.</p>";
+
+  const o = DATA.overall || {};
+  $("overall").innerHTML =
+    (o.assessment ? `<p>${esc(o.assessment)}</p>` : "") +
+    field("Highest-priority confirmed issue", o.highestPriority) +
+    field("Quality level", o.qualityLevel);
+
+  $("corrected").innerHTML = (DATA.correctedCode || []).map(c =>
+    `<h3 style="font-size:14px">${esc(c.title)}</h3><pre>${esc(c.code)}</pre>`).join("")
+    || "<p class='count-note'>None provided.</p>";
+  $("optimization").innerHTML = listHtml(DATA.optimization);
+  $("tests").innerHTML = listHtml(DATA.tests);
+  $("verdict").innerHTML = DATA.verdict && DATA.verdict.summary
+    ? `<p><b>Quality score:</b> ${esc(DATA.score ?? "-")} / 10</p><p>${esc(DATA.verdict.summary)}</p>` : "";
+}
+
+function applyFilters() {
+  const all = (DATA.findings || []).slice().sort((a, b) => sevRank(a.severity) - sevRank(b.severity));
+  const sev = $("fSev").value;
+  const st = $("fStatus").value;
+  // keep expanded findings open across re-renders (filters / live refresh)
+  const open = new Set([...document.querySelectorAll("details.finding[open]")].map(d => d.dataset.id));
+  const list = all.filter(x => (!sev || x.severity === sev) && (!st || x.status === st));
+  $("findingCount").textContent = `Showing ${list.length} of ${all.length} findings`;
+  $("findings").innerHTML = list.map(x => {
+    const risk = riskCodeOf(x);
+    const fixCode = fixCodeOf(x);
+    const codes = (risk || fixCode) ? `
+        <div class="codes">
+          ${risk ? `<div class="codebox risk"><h4>&#9888; Code at risk${x.location ? " (" + esc(x.location) + ")" : ""}</h4><pre>${esc(risk)}</pre></div>` : ""}
+          ${fixCode ? `<div class="codebox fix"><h4>&#10004; Fixed code</h4><pre>${esc(fixCode)}</pre></div>` : ""}
+        </div>` : "";
+    return `
+    <details class="finding" data-id="${esc(x.id)}" ${open.has(String(x.id)) ? "open" : ""} style="border-left-color:${sevColor(x.severity)}">
+      <summary>
+        <span class="badge" style="background:${sevColor(x.severity)}">${esc(x.severity)}</span>
+        <span class="status">${esc(x.status)}</span>
+        ${esc(x.id ? x.id + ": " : "")}${esc(x.title)}
+        <span class="sub">${esc(x.category)} | ${esc(x.location)}</span>
+      </summary>
+      <div class="body">
+        ${field("Problem", x.problem)}
+        ${field("Why it matters", x.why)}
+        ${field("Recommended solution", x.solution)}
+        ${codes}
+      </div>
+    </details>`;
+  }).join("") || "<p class='count-note'>No findings match the filters.</p>";
+}
+
+function setAllOpen(open) { document.querySelectorAll("details.finding").forEach(d => { d.open = open; }); }
+
+/* ---------- downloads (Word / JSON) ---------- */
+function download(name, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+}
+
+function buildWordHtml() {
+  const r = DATA.report || {}, o = DATA.overall || {};
+  const f = (DATA.findings || []).slice().sort((a, b) => sevRank(a.severity) - sevRank(b.severity));
+  const row = (k, v) => v ? `<tr><td class="k">${esc(k)}</td><td>${esc(v)}</td></tr>` : "";
+  const list = a => (a && a.length) ? "<ol>" + a.map(x => `<li>${esc(x)}</li>`).join("") + "</ol>" : "<p>None provided.</p>";
+  let h = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>${esc(r.name || "Code Review")}</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>
+body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#222}
+h1{color:#1f3b5a;font-size:20pt} h2{color:#1f3b5a;font-size:14pt;border-bottom:1px solid #1f3b5a}
+h3{color:#1f3b5a;font-size:12pt;margin-top:14pt}
+table{border-collapse:collapse;width:100%} td{border:1px solid #c8d0da;padding:4px 6px;vertical-align:top;font-size:10pt}
+td.k{width:25%;font-weight:bold;background:#e8f7ee}
+pre{font-family:Consolas,monospace;font-size:9pt;background:#f4f4f4;border:1px solid #ccc;padding:6px;white-space:pre-wrap}
+.risk{color:#c92a2a;font-weight:bold} .fix{color:#2b8a3e;font-weight:bold}
+</style></head><body>`;
+  h += `<h1>${esc(r.name || "")} - Code Review Report</h1>`;
+  h += `<p>${esc([r.source, r.date, r.objectType, DATA.version ? "Version " + DATA.version : ""].filter(Boolean).join(" | "))}</p>`;
+  h += `<h2>1. Overall Assessment</h2>${o.assessment ? `<p>${esc(o.assessment)}</p>` : ""}<table>` +
+       `${row("Highest-priority confirmed issue", o.highestPriority)}${row("Quality level", o.qualityLevel)}` +
+       `${row("Quality score", (DATA.score ?? "-") + " / 10")}</table>`;
+  h += `<h2>2. Findings</h2>`;
+  f.forEach(x => {
+    h += `<h3>${esc(x.id)} - ${esc(x.title)}</h3><table>${row("Severity", x.severity)}${row("Category", x.category)}` +
+         `${row("Status", x.status)}${row("Location", x.location)}${row("Problem", x.problem)}` +
+         `${row("Why it matters", x.why)}${row("Recommended solution", x.solution)}</table>`;
+    const risk = riskCodeOf(x);
+    if (risk) h += `<p class="risk">Code at risk</p><pre>${esc(risk)}</pre>`;
+    if (fixCodeOf(x)) h += `<p class="fix">Fixed code</p><pre>${esc(fixCodeOf(x))}</pre>`;
+  });
+  h += `<h2>3. Corrected Code Snippets</h2>` +
+       ((DATA.correctedCode || []).map(c => `<h3>${esc(c.title)}</h3><pre>${esc(c.code)}</pre>`).join("") || "<p>None provided.</p>");
+  h += `<h2>4. Optimization Recommendations</h2>${list(DATA.optimization)}`;
+  h += `<h2>5. Suggested Test Cases</h2>${list(DATA.tests)}`;
+  h += `<h2>6. Final Verdict</h2><p><b>Quality score:</b> ${esc(DATA.score ?? "-")} / 10</p>` +
+       `${DATA.verdict && DATA.verdict.summary ? `<p>${esc(DATA.verdict.summary)}</p>` : ""}`;
+  return h + "</body></html>";
+}
+
+function downloadWord() {
+  if (!DATA) { alert("No review data loaded."); return; }
+  download(baseName() + "_review_report.doc", "\ufeff" + buildWordHtml(), "application/msword");
+}
+function downloadJson() {
+  if (!DATA) { alert("No review data loaded."); return; }
+  download(baseName() + "_review_data.json", JSON.stringify(DATA, null, 2), "application/json");
+}
+
+/* ---------- open a JSON file once ---------- */
+function onFile(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { loadData(JSON.parse(reader.result)); }
+    catch (e) { alert("Invalid review data file: " + e.message); }
+  };
+  reader.readAsText(file);
+  ev.target.value = "";
+}
+
+/* ---------- live mode: re-render whenever review_data.json changes ---------- */
+function setLive(on, text) {
+  $("liveState").classList.toggle("on", on);
+  $("liveState").textContent = text;
+  $("btnLive").textContent = on ? "Stop live" : "Go live";
+}
+function stopLive() {
+  clearInterval(liveTimer);
+  liveTimer = null; liveHandle = null; liveLastModified = 0; liveLastText = "";
+  setLive(false, "Static");
+}
+async function pollHandle() {
+  try {
+    const file = await liveHandle.getFile();
+    if (file.lastModified === liveLastModified) return;
+    liveLastModified = file.lastModified;
+    loadData(JSON.parse(await file.text()));
+    setLive(true, "Live - updated " + new Date().toLocaleTimeString());
+  } catch (e) {
+    setLive(true, "Live - waiting for valid JSON (" + e.message + ")");
+  }
+}
+async function pollUrl(url) {
+  try {
+    const res = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    if (text === liveLastText) return;
+    liveLastText = text;
+    loadData(JSON.parse(text));
+    setLive(true, "Live - updated " + new Date().toLocaleTimeString());
+  } catch (e) {
+    setLive(true, "Live - cannot read " + url + " (" + e.message + ")");
+  }
+}
+async function toggleLive() {
+  if (liveTimer) { stopLive(); return; }
+  if (!window.showOpenFilePicker) {
+    alert("Live file watching needs Microsoft Edge or Google Chrome.\n" +
+          "Alternative: serve the folder over HTTP and open this page with ?data=<name>_review_data.json");
+    return;
+  }
+  try {
+    [liveHandle] = await window.showOpenFilePicker({
+      types: [{ description: "Review data", accept: { "application/json": [".json"] } }]
+    });
+  } catch (e) { return; } // user cancelled the picker
+  await pollHandle();
+  liveTimer = setInterval(pollHandle, POLL_MS);
+}
+
+/* ---------- start ---------- */
+document.addEventListener("DOMContentLoaded", () => {
+  $("fileInput").addEventListener("change", onFile);
+  $("fSev").addEventListener("change", applyFilters);
+  $("fStatus").addEventListener("change", applyFilters);
+  $("btnExpand").addEventListener("click", () => setAllOpen(true));
+  $("btnCollapse").addEventListener("click", () => setAllOpen(false));
+  $("btnWord").addEventListener("click", downloadWord);
+  $("btnJson").addEventListener("click", downloadJson);
+  $("btnPrint").addEventListener("click", () => { setAllOpen(true); window.print(); });
+  $("btnLive").addEventListener("click", toggleLive);
+
+  const embedded = $("review-data").textContent.trim();
+  if (embedded) {
+    try { loadData(JSON.parse(embedded)); }
+    catch (e) { console.error("Embedded review data is invalid:", e); }
+  }
+
+  // Live over HTTP:  <name>_review_dashboard.html?data=<name>_review_data.json
+  const src = new URLSearchParams(location.search).get("data");
+  if (src && location.protocol.startsWith("http")) {
+    pollUrl(src);
+    liveTimer = setInterval(() => pollUrl(src), POLL_MS);
+  }
+});
+</script>
+</body>
+</html>

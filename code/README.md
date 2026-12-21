@@ -6,4 +6,4 @@ Each version folder contains the reviewed source, `review_data.json`, the dashbo
 
 | Object | Source file | Latest version | Reviewed | Score | Quality level | Dashboard |
 |---|---|---|---|---|---|---|
-| ZTEST_CODE | ztest_code.asprog | v002 | 2026-12-21 16:27 | 5 / 10 | Needs Improvement | [dashboard](ztest_code/v002/ztest_code_review_dashboard.html) |
+| ZTEST_CODE | ztest_code.asprog | v003 | 2026-12-21 16:45 | 7 / 10 | Good | [dashboard](ztest_code/v003/ztest_code_review_dashboard.html) |
