@@ -22,6 +22,8 @@ To use /review in an SAP project:
 
 The local clone is expected at `%USERPROFILE%\SAP-ABAP-AI-Assistant`.
 
+`code/` is the main folder for all reviewed code. `code/README.md` lists every reviewed object with its latest version, score and dashboard.
+
 Example: `code/ztest_code/v002/ztest_code_review_dashboard.html`.
 
 ## Review dashboard (same template for every program)

@@ -196,12 +196,25 @@ End the chat response with the full paths of the created files and one line expl
 
 ### 8. Version history in the repository
 
+`<repo>/code/` is the main folder for all reviewed code. It contains one subfolder per reviewed object (`code/<name>/`) and an index file `code/README.md`. Never store reviewed code or review outputs anywhere else in the repository.
+
+```
+code/
+  README.md                 index of all reviewed objects
+  <name>/
+    versions.json           version list for this object
+    v001/                   source copy, review_data.json, dashboard, README.md
+    v002/
+```
+
 Each version folder `<repo>/code/<name>/vNNN/` contains:
 - `<source file name>`: the exact copy of the source saved in Step 1.
 - `review_data.json` and `<name>_review_dashboard.html` from section 7.
 - `README.md`: one short line with the version, date, score, quality level and the number of findings by severity.
 
 Also update `<repo>/code/<name>/versions.json`: a list of entries `{ "version": "vNNN", "date": "...", "score": X, "findings": N }`, newest last. Create it if it does not exist, and replace the entry if the version already exists.
+
+Also update the index `<repo>/code/README.md`: one row per reviewed object, sorted by object name, with the object name, source file, latest version, review date, score, quality level and a link to the latest dashboard (for example `[dashboard](ztest_code/v002/ztest_code_review_dashboard.html)`). Add the row if the object is new, otherwise replace it. Create the file if it does not exist.
 
 Rules:
 - Never delete an existing version folder, and never change a saved source file. Only the review files of the current version may be replaced.
