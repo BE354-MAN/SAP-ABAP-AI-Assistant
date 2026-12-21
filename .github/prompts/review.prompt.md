@@ -192,6 +192,10 @@ After the review in chat, create the following files in the repository version f
 
 Create a separate `.docx` only if the user explicitly asks for it (python-docx).
 
+After the dashboard is built (and after the commit and push in section 8), open it automatically in the user's default browser by running in the terminal:
+`Start-Process "<repo>\code\<name>\vNNN\<name>_review_dashboard.html"`.
+If it cannot be opened, tell the user to double-click the file in File Explorer.
+
 End the chat response with the full paths of the created files and one line explaining how to open the dashboard.
 
 ### 8. Version history in the repository

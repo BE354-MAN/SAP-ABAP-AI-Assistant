@@ -82,4 +82,6 @@ Use python-docx if it is available. If it is not, tell the user to run `pip inst
 
 ## Final response
 
+After the dashboard is built, open it in the user's default browser by running `Start-Process "<repo>\code\<name>\vNNN\<name>_review_dashboard.html"` in the terminal.
+
 List the file paths created and say how to open them. Keep the response short.
