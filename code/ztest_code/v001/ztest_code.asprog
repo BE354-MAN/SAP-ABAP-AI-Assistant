@@ -1,0 +1,20 @@
+*&---------------------------------------------------------------------*
+*& Report ZTEST_CODE
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+REPORT ZTEST_CODE.
+DATA: lv_sec  TYPE f VALUE 3600,
+      lv_aw   TYPE p LENGTH 13 DECIMALS 3,
+      lv_from TYPE msehi VALUE 'S',
+      lv_to   TYPE msehi VALUE 'AW'.
+
+CALL FUNCTION '/MANAGE/UNIT_CONVERSION'
+  EXPORTING
+    p_zmeng  = lv_sec
+    p_zieme  = lv_from
+    p_meins  = lv_to
+  IMPORTING
+    p_smenge = lv_aw.
+
+WRITE: / '3600 seconds in AW =', lv_aw.

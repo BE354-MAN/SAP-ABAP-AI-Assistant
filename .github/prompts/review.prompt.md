@@ -92,7 +92,7 @@ Quality level: 9-10 Excellent, 7-8 Good, 5-6 Needs Improvement, 1-4 Poor.
 
 ## Change tracking
 
-Before reviewing, find the latest saved version in `code/<name>/` (see section 8). If a previous version exists, compare its saved source and its `review_data.json` with the current code and list these in the Overall Assessment:
+Before reviewing, update the repository clone (`git pull`) and find the latest saved version in `<repo>/code/<name>/` (see section 8). If a previous version exists, compare its saved source and its `review_data.json` with the current code and list these in the Overall Assessment:
 - **Resolved:** a previous finding that is no longer present. Quote the evidence.
 - **New:** a finding that was not in the previous review.
 - **Still open:** a previous finding that is still present. Keep the same ID where possible.
@@ -171,7 +171,10 @@ End the chat response with links to the created files, for example `[Open dashbo
 
 ### 8. Version history in the repository
 
-Every review is saved as a new version so that later reviews can compare against it. Store versions in the project folder `code/<name>/` (`<name>` = object name in lower case). Do not change the source file itself.
+Every review is saved as a new version so that later reviews can compare against it. Versions are stored in the GitHub repository https://github.com/BE354-MAN/SAP-ABAP-AI-Assistant, in the folder `code/<name>/` (`<name>` = object name in lower case). Never store versions in the SAP project folder. Do not change the source file itself.
+
+- `<repo>` is the local clone of that repository. The default location is `%USERPROFILE%\SAP-ABAP-AI-Assistant`. If it does not exist, clone it there with `git clone https://github.com/BE354-MAN/SAP-ABAP-AI-Assistant.git`.
+- Before reading versions, run `git -C <repo> pull` so that versions saved by other team members are included.
 
 - Find the highest existing folder `code/<name>/vNNN/` (NNN = 3 digits, starting at 001). The new version is the next number. If none exists, use `v001`.
 - Create `code/<name>/vNNN/`, and in it:
@@ -181,7 +184,9 @@ Every review is saved as a new version so that later reviews can compare against
 - Update `code/<name>/versions.json`: a list of entries `{ "version": "vNNN", "date": "...", "score": X, "findings": N }`, newest last. Create it if it does not exist.
 - Use the previous version (highest `vNNN` before the new one) for change tracking in section 2 and in the Overall Assessment.
 - Do not delete or overwrite an existing version folder.
-- Tell the user that the new files are in `code/<name>/vNNN/` and must be committed and pushed to GitHub (for example `git add code` then `git commit` and `git push`), because the files are only saved in the workspace until they are committed.
+- Commit and push the new version: `git -C <repo> add code/<name>`, then `git -C <repo> commit -m "Review <NAME> vNNN"`, then `git -C <repo> push`.
+- If the push fails (for example missing credentials or a conflict), tell the user the error and that the version is committed locally only. Do not force-push.
+- Tell the user the path of the new version folder and whether the push succeeded.
 
 Important:
 - Preserve existing business logic.
