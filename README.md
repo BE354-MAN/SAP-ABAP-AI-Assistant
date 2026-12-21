@@ -11,36 +11,44 @@ To use /review in an SAP project:
 3. Commit them to the project so that everyone working on it gets /review and the same dashboard.
 4. Type / in the Copilot chat and select review.
 
+## How /review works (versions in this repository)
+
+`/review` stores everything in this repository, in `code/<name>/`, and never in the SAP project folder:
+
+1. **Save the code:** `git pull`, then copy the current source into the next version folder `code/<name>/vNNN/`, commit and push. If the code is unchanged since the latest version, no new version is created.
+2. **Compare:** diff the new version with the previous version in the repository, and compare with the previous `review_data.json` (New / Resolved / Still open findings).
+3. **Review:** run the review checks (including the ABAP performance checklist) on the source saved in the repository.
+4. **Outputs:** write `review_data.json`, `<name>_review_dashboard.html` and `README.md` into the version folder, update `code/<name>/versions.json`, commit and push.
+
+The local clone is expected at `%USERPROFILE%\SAP-ABAP-AI-Assistant`.
+
+Example: `code/ztest_code/v002/ztest_code_review_dashboard.html`.
+
 ## Review dashboard (same template for every program)
 
-After a review, /review creates two files for the reviewed object `<name>`:
+After a review, the version folder `code/<name>/vNNN/` contains:
 
-- `<name>_review_data.json` - the review result (findings with "code at risk" and "fixed code").
+- `review_data.json` - the review result (findings with "code at risk" and "fixed code", version and changes).
 - `<name>_review_dashboard.html` - built from `.github/templates/review_dashboard_template.html` by
 
-      powershell -NoProfile -ExecutionPolicy Bypass -File .github\templates\build_dashboard.ps1 -Json <name>_review_data.json
+      powershell -NoProfile -ExecutionPolicy Bypass -File .github\templates\build_dashboard.ps1 -Json code\<name>\vNNN\review_data.json -Out code\<name>\vNNN\<name>_review_dashboard.html
 
-The template is the same for every program: VW logo (embedded), black and green theme, KPI tiles,
-severity and category charts, filterable findings with the code at risk next to the fixed code,
-and these buttons:
+The template is the same for every program: VW logo (embedded), black and green theme, KPI tiles
+(including the version), severity and category charts, a "Changes from previous version" section,
+filterable findings with the code at risk next to the fixed code, and these buttons:
 
 - **Download Word** - downloads the full review as a Word document (.doc).
 - **Download JSON**, **Print / PDF**, **Open JSON**.
-- **Go live** - select the `<name>_review_data.json` file; the dashboard refreshes automatically
+- **Go live** - select a `review_data.json` file; the dashboard refreshes automatically
   (every 3 seconds) whenever the file changes. Needs Microsoft Edge or Google Chrome.
-
-For SAP ADT projects the project folder on disk is
-`<eclipse-workspace>\.metadata\.plugins\org.eclipse.core.resources.semantic\.cache\<PROJECT>`.
-
-Example: `dashboard/examples/zreport_test/zreport_test_review_dashboard.html`.
 
 ### Updating the dashboard
 
 The review does not run automatically when the ABAP code changes:
 
 1. Change the ABAP code.
-2. Run /review again. It rewrites `<name>_review_data.json` and `<name>_review_dashboard.html`.
-3. A dashboard in **Go live** mode updates by itself; otherwise reload the browser tab.
+2. Run /review again. It saves a new version in `code/<name>/` and builds its dashboard there.
+3. Open the dashboard of the new version (or use **Go live** on its `review_data.json`).
 
 ## Python tools (optional)
 

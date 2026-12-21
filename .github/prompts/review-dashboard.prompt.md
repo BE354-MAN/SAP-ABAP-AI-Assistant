@@ -19,18 +19,18 @@ If there is no `/review` result in this chat, say so and ask the user to run `/r
 
 ## Output files (always, for every program)
 
-Use `<name>` = the reviewed object name in lower case (for example `zreport_test`). Write the files in the workspace root.
+Use `<name>` = the reviewed object name in lower case (for example `zreport_test`). Write the files into the repository version folder `<repo>/code/<name>/vNNN/` used by the latest `/review` (`<repo>` = local clone of https://github.com/BE354-MAN/SAP-ABAP-AI-Assistant, default `%USERPROFILE%\SAP-ABAP-AI-Assistant`). Never write them into the SAP project folder.
 
-1. `<name>_review_data.json` - the review data in the JSON format below. This is the single source of truth.
-2. `<name>_review_dashboard.html` - built from `.github/templates/review_dashboard_template.html` by running this command in the terminal from the project folder on disk:
+1. `review_data.json` - the review data in the JSON format below. This is the single source of truth.
+2. `<name>_review_dashboard.html` - built from the repository template by running this command in the terminal:
 
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .github\templates\build_dashboard.ps1 -Json <name>_review_data.json
+   powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\.github\templates\build_dashboard.ps1 -Json <repo>\code\<name>\vNNN\review_data.json -Out <repo>\code\<name>\vNNN\<name>_review_dashboard.html
    ```
 
-   For SAP ADT projects the project folder on disk is `<eclipse-workspace>\.metadata\.plugins\org.eclipse.core.resources.semantic\.cache\<PROJECT>`. Never retype or rewrite the template yourself; the script copies it unchanged and inserts the JSON. If the script cannot be run, tell the user to open `.github/templates/review_dashboard_template.html` and load the JSON with **Open JSON**.
+   Never retype or rewrite the template yourself; the script copies it unchanged and inserts the JSON. If the script cannot be run, tell the user to open `<repo>/.github/templates/review_dashboard_template.html` and load the JSON with **Open JSON**.
 
-When the review is re-run (for example after the source code was changed), overwrite both files. A dashboard in live mode picks up the new JSON automatically.
+When the review is re-run on the same version, overwrite both files in that version folder. Then commit and push them (`git -C <repo> add code/<name>`, `git -C <repo> commit`, `git -C <repo> push`). A dashboard in live mode picks up the new JSON automatically.
 
 The template uses a black and green theme and contains the logo embedded as an image (`<img id="logo" src="data:image/jpeg;base64,...">`). Copy the template byte-for-byte: keep the logo `<img>`, the CSS and the JavaScript unchanged, and only fill the `review-data` script tag.
 

@@ -14,6 +14,29 @@ Review the currently selected code or active editor file. Detect the object type
 
 Before reviewing, check the editor error state for the file and read the activation log or ADT markers if they are available. Report the marker timestamp, and say so if a marker may be stale.
 
+## Workflow (always follow these steps in this order)
+
+Everything is stored in the GitHub repository https://github.com/BE354-MAN/SAP-ABAP-AI-Assistant, in `code/<name>/` (`<name>` = object name in lower case). Never write any file into the SAP project folder, and never change the source file itself.
+
+`<repo>` is the local clone of that repository. The default location is `%USERPROFILE%\SAP-ABAP-AI-Assistant`. If it does not exist, clone it there with `git clone https://github.com/BE354-MAN/SAP-ABAP-AI-Assistant.git`.
+
+**Step 1 - Save the code as a new version in the repository (before any review).**
+1. Run `git -C <repo> pull` so that versions saved by other team members are included.
+2. Find the highest existing folder `<repo>/code/<name>/vNNN/` (NNN = 3 digits, starting at 001).
+3. If the current source is byte-for-byte identical to the source in the latest version, do not create a new version. Tell the user "No code changes since vNNN" and continue with that version; its review files are replaced in Step 4.
+4. Otherwise create the next version folder (`v001` if none exists) and copy the source file into it unchanged, with the same file name and extension (for example `code/zreport_test/v003/zreport_test.asprog`).
+5. Commit and push the source: `git -C <repo> add code/<name>`, `git -C <repo> commit -m "Add <NAME> vNNN source"`, `git -C <repo> push`.
+
+**Step 2 - Compare with the previous version in the repository.**
+1. The previous version is the highest `vNNN` before the new one. If there is none, write "First review" and skip this step.
+2. Compare the two source files from the repository, for example with `git -C <repo> diff --no-index code/<name>/vPREV/<file> code/<name>/vNNN/<file>`. Summarise the added, removed and changed lines.
+3. Read the previous `review_data.json` for the change tracking described below.
+
+**Step 3 - Review the code from the repository.**
+Review the source file in `<repo>/code/<name>/vNNN/`. Take line numbers and quoted code from that file. Apply the review areas, the ABAP performance checklist and the rules below.
+
+**Step 4 - Write the review outputs into the repository version folder** (see sections 7 and 8), then commit and push them.
+
 ## Review areas
 
 1. Code quality and logical errors.
@@ -92,7 +115,7 @@ Quality level: 9-10 Excellent, 7-8 Good, 5-6 Needs Improvement, 1-4 Poor.
 
 ## Change tracking
 
-Before reviewing, update the repository clone (`git pull`) and find the latest saved version in `<repo>/code/<name>/` (see section 8). If a previous version exists, compare its saved source and its `review_data.json` with the current code and list these in the Overall Assessment:
+Using the previous version from Step 2, list these in the Overall Assessment and in the `changes` field of the JSON:
 - **Resolved:** a previous finding that is no longer present. Quote the evidence.
 - **New:** a finding that was not in the previous review.
 - **Still open:** a previous finding that is still present. Keep the same ID where possible.
@@ -157,36 +180,34 @@ Provide:
 
 ### 7. Dashboard and Document Output
 
-After the review in chat, also create the following files in the workspace root (`<name>` = reviewed object name in lower case). Creating these files does not change the source code.
+After the review in chat, create the following files in the repository version folder `<repo>/code/<name>/vNNN/`. Do not create them in the SAP project folder. Creating these files does not change the source code.
 
-- `<name>_review_data.json`: the review data, in the JSON format defined in `.github/prompts/review-dashboard.prompt.md`. Every finding must include `riskCode` and `fixCode`.
-  - `riskCode`: the exact source lines at risk, quoted verbatim with their line numbers. Do not paraphrase. Use `n/a` when the finding is about missing code (for example a missing DCL or annotation).
+- `review_data.json`: the review data, in the JSON format defined in `.github/prompts/review-dashboard.prompt.md`, with `"version": "vNNN"` and `"reviewedAt": "YYYY-MM-DD HH:MM"`. Every finding must include `riskCode` and `fixCode`.
+  - `riskCode`: the exact source lines at risk from the repository copy, quoted verbatim with their line numbers. Do not paraphrase. Use `n/a` when the finding is about missing code (for example a missing DCL or annotation).
   - `fixCode`: the corrected lines, or `n/a` when no code change applies. If there is no code, describe the missing item in the solution text.
   - Validate that the JSON parses before writing the file: escape double quotes and use `\n` for line breaks inside strings.
-- `<name>_review_dashboard.html`: build it by running `powershell -NoProfile -ExecutionPolicy Bypass -File .github\templates\build_dashboard.ps1 -Json <name>_review_data.json` in the terminal from the project folder on disk (for SAP ADT projects: `<eclipse-workspace>\.metadata\.plugins\org.eclipse.core.resources.semantic\.cache\<PROJECT>`). The script copies `.github/templates/review_dashboard_template.html` unchanged (logo, black/green theme, Download Word, live mode) and inserts the JSON. Never retype the template. If the script cannot run, tell the user to open the template and load the JSON with **Open JSON**.
+- `<name>_review_dashboard.html`: build it from the repository template by running
+  `powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\.github\templates\build_dashboard.ps1 -Json <repo>\code\<name>\vNNN\review_data.json -Out <repo>\code\<name>\vNNN\<name>_review_dashboard.html`.
+  The script copies the template unchanged (logo, black/green theme, Download Word, live mode) and inserts the JSON. Never retype the template. If the script cannot run, tell the user to open the template and load the JSON with **Open JSON**.
 
 Create a separate `.docx` only if the user explicitly asks for it (python-docx).
 
-End the chat response with links to the created files, for example `[Open dashboard](<name>_review_dashboard.html)`, and one line explaining how to open them.
+End the chat response with the full paths of the created files and one line explaining how to open the dashboard.
 
 ### 8. Version history in the repository
 
-Every review is saved as a new version so that later reviews can compare against it. Versions are stored in the GitHub repository https://github.com/BE354-MAN/SAP-ABAP-AI-Assistant, in the folder `code/<name>/` (`<name>` = object name in lower case). Never store versions in the SAP project folder. Do not change the source file itself.
+Each version folder `<repo>/code/<name>/vNNN/` contains:
+- `<source file name>`: the exact copy of the source saved in Step 1.
+- `review_data.json` and `<name>_review_dashboard.html` from section 7.
+- `README.md`: one short line with the version, date, score, quality level and the number of findings by severity.
 
-- `<repo>` is the local clone of that repository. The default location is `%USERPROFILE%\SAP-ABAP-AI-Assistant`. If it does not exist, clone it there with `git clone https://github.com/BE354-MAN/SAP-ABAP-AI-Assistant.git`.
-- Before reading versions, run `git -C <repo> pull` so that versions saved by other team members are included.
+Also update `<repo>/code/<name>/versions.json`: a list of entries `{ "version": "vNNN", "date": "...", "score": X, "findings": N }`, newest last. Create it if it does not exist, and replace the entry if the version already exists.
 
-- Find the highest existing folder `code/<name>/vNNN/` (NNN = 3 digits, starting at 001). The new version is the next number. If none exists, use `v001`.
-- Create `code/<name>/vNNN/`, and in it:
-  - `<source file name>`: an exact copy of the reviewed source file (same file name and extension as the source, for example `zreport_test.asprog`).
-  - `review_data.json`: the same JSON as `<name>_review_data.json`, plus a `"version": "vNNN"` and `"reviewedAt": "YYYY-MM-DD HH:MM"` field.
-  - `README.md`: one short line with the version, date, score, quality level and the number of findings by severity.
-- Update `code/<name>/versions.json`: a list of entries `{ "version": "vNNN", "date": "...", "score": X, "findings": N }`, newest last. Create it if it does not exist.
-- Use the previous version (highest `vNNN` before the new one) for change tracking in section 2 and in the Overall Assessment.
-- Do not delete or overwrite an existing version folder.
-- Commit and push the new version: `git -C <repo> add code/<name>`, then `git -C <repo> commit -m "Review <NAME> vNNN"`, then `git -C <repo> push`.
-- If the push fails (for example missing credentials or a conflict), tell the user the error and that the version is committed locally only. Do not force-push.
-- Tell the user the path of the new version folder and whether the push succeeded.
+Rules:
+- Never delete an existing version folder, and never change a saved source file. Only the review files of the current version may be replaced.
+- Commit and push the review outputs: `git -C <repo> add code/<name>`, `git -C <repo> commit -m "Review <NAME> vNNN"`, `git -C <repo> push`.
+- If a push fails (for example missing credentials or a conflict), tell the user the error and that the files are committed locally only. Do not force-push.
+- Tell the user the path of the version folder and whether each push succeeded.
 
 Important:
 - Preserve existing business logic.
