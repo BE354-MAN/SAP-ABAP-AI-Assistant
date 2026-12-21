@@ -115,6 +115,7 @@
   </div>
   <div class="toolbar">
     <button id="btnWord" title="Download the review as a Word document">&#11015; Download Word</button>
+    <button id="btnMail" title="Create an e-mail draft (.eml) for the developer with the Word report attached; open it in Outlook and click Send">&#9993; Mail to dev</button>
     <button id="btnJson" title="Download the review data as JSON">&#11015; Download JSON</button>
     <button id="btnPrint" title="Print or save as PDF">Print / PDF</button>
     <label class="btn" title="Open a review_data.json file once">Open JSON<input type="file" id="fileInput" accept=".json,application/json"></label>
@@ -494,6 +495,75 @@ function downloadWord() {
   if (!DATA) { alert("No review data loaded."); return; }
   download(baseName() + "_review_report.doc", "\ufeff" + buildWordHtml(), "application/msword");
 }
+/* ---------- mail to developer (.eml draft with Word report attached) ---------- */
+function b64Utf8(s) {
+  const bytes = new TextEncoder().encode(s);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function wrap76(s) { return s.replace(/.{1,76}/g, "$&\r\n"); }
+function mimeHeader(s) { return /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + b64Utf8(s) + "?="; }
+
+function mailToDev() {
+  if (!DATA) { alert("No review data loaded."); return; }
+  const KEY = "reviewMailTo";
+  const def = DATA.mailTo || localStorage.getItem(KEY) || "";
+  const to = prompt("Developer e-mail address (separate several with ;)", def);
+  if (to === null) return;
+  const toClean = to.split(/[;,]/).map(x => x.trim()).filter(Boolean);
+  if (toClean.some(x => !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(x))) { alert("Please enter valid e-mail address(es)."); return; }
+  try { localStorage.setItem(KEY, toClean.join("; ")); } catch (e) { /* storage may be disabled for file:// */ }
+
+  const r = DATA.report || {}, o = DATA.overall || {};
+  const name = r.name || "Code";
+  const f = (DATA.findings || []).slice().sort((a, b) => sevRank(a.severity) - sevRank(b.severity));
+  const cnt = SEV.map(s => `${s.key} ${f.filter(x => x.severity === s.key).length}`).join(", ");
+  const subject = `Code review: ${name}${DATA.version ? " " + DATA.version : ""} - score ${DATA.score ?? "-"}/10${o.qualityLevel ? " (" + o.qualityLevel + ")" : ""}`;
+  const fileName = baseName() + (DATA.version ? "_" + DATA.version : "") + "_review_report.doc";
+
+  const body = `<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">
+<p>Hello,</p>
+<p>please find attached the code review report for <b>${esc(name)}</b>${DATA.version ? " (version " + esc(DATA.version) + ")" : ""}.</p>
+<table style="border-collapse:collapse">
+<tr><td style="padding:2px 10px 2px 0"><b>Quality score</b></td><td>${esc(DATA.score ?? "-")} / 10 ${o.qualityLevel ? "(" + esc(o.qualityLevel) + ")" : ""}</td></tr>
+<tr><td style="padding:2px 10px 2px 0"><b>Findings</b></td><td>${esc(cnt)}</td></tr>
+${o.highestPriority ? `<tr><td style="padding:2px 10px 2px 0;vertical-align:top"><b>Highest priority</b></td><td>${esc(o.highestPriority)}</td></tr>` : ""}
+</table>
+<p><b>Findings to address:</b></p>
+<ul>${f.map(x => `<li><b>${esc(x.id)}</b> [${esc(x.severity)}] ${esc(x.title)}${x.location ? " - " + esc(x.location) : ""}</li>`).join("")}</ul>
+${DATA.verdict && DATA.verdict.summary ? `<p>${esc(DATA.verdict.summary)}</p>` : ""}
+<p>Details, code at risk and fixed code are in the attached report.</p>
+<p>Best regards</p>
+</body></html>`;
+
+  const boundary = "----=_review_" + Date.now().toString(36);
+  const eml = [
+    "X-Unsent: 1",
+    "To: " + toClean.join(", "),
+    "Subject: " + mimeHeader(subject),
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    "",
+    "--" + boundary,
+    "Content-Type: text/html; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrap76(b64Utf8(body)),
+    "--" + boundary,
+    `Content-Type: application/msword; name="${fileName}"`,
+    `Content-Disposition: attachment; filename="${fileName}"`,
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrap76(b64Utf8("\ufeff" + buildWordHtml())),
+    "--" + boundary + "--",
+    ""
+  ].join("\r\n");
+
+  download(baseName() + (DATA.version ? "_" + DATA.version : "") + "_review_mail.eml", eml, "message/rfc822");
+  alert("E-mail draft downloaded.\nOpen the .eml file (Outlook): the report is attached - check and click Send.");
+}
+
 function downloadJson() {
   if (!DATA) { alert("No review data loaded."); return; }
   download(baseName() + "_review_data.json", JSON.stringify(DATA, null, 2), "application/json");
@@ -571,6 +641,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnExpand").addEventListener("click", () => setAllOpen(true));
   $("btnCollapse").addEventListener("click", () => setAllOpen(false));
   $("btnWord").addEventListener("click", downloadWord);
+  $("btnMail").addEventListener("click", mailToDev);
   $("btnJson").addEventListener("click", downloadJson);
   $("btnPrint").addEventListener("click", () => { setAllOpen(true); window.print(); });
   $("btnLive").addEventListener("click", toggleLive);

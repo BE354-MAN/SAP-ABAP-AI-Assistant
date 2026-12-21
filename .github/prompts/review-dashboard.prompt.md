@@ -66,7 +66,9 @@ Rules:
 
 ## Dashboard features (provided by the template)
 
-KPI tiles, severity bar chart, category donut, filterable findings with "Code at risk" and "Fixed code" side by side, corrected code, optimization, test cases, and buttons for Download Word (.doc), Download JSON, Print / PDF, Open JSON and Go live (auto-refresh when the JSON file changes).
+KPI tiles, severity bar chart, category donut, filterable findings with "Code at risk" and "Fixed code" side by side, corrected code, optimization, test cases, and buttons for Download Word (.doc), Mail to dev, Download JSON, Print / PDF, Open JSON and Go live (auto-refresh when the JSON file changes).
+
+**Mail to dev** asks for the developer's e-mail address (remembered for the next time) and downloads an e-mail draft (`<name>_vNNN_review_mail.eml`) with a short summary of the score and findings in the body and the Word report attached. Opening the `.eml` file in Outlook shows the draft ready to send. An optional `"mailTo"` field in `review_data.json` pre-fills the address.
 
 ## Word report
 
