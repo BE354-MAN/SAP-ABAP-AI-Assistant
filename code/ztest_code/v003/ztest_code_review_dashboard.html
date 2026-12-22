@@ -115,7 +115,6 @@
   </div>
   <div class="toolbar">
     <button id="btnWord" title="Download the review as a Word document">&#11015; Download Word</button>
-    <button id="btnMail" title="Create an e-mail draft (.eml) for the developer with the Word report attached; open it in Outlook and click Send">&#9993; Mail to dev</button>
     <button id="btnJson" title="Download the review data as JSON">&#11015; Download JSON</button>
     <button id="btnPrint" title="Print or save as PDF">Print / PDF</button>
     <label class="btn" title="Open a review_data.json file once">Open JSON<input type="file" id="fileInput" accept=".json,application/json"></label>
@@ -157,12 +156,10 @@
     </div>
 
     <div class="section"><h2>Changes from previous version</h2><div id="changes"></div></div>
-    <div class="section"><h2>Score trend</h2><div id="trend"></div></div>
     <div class="section"><h2>Overall assessment</h2><div id="overall"></div></div>
     <div class="section"><h2>Corrected code</h2><div id="corrected"></div></div>
     <div class="section"><h2>Optimization recommendations</h2><div id="optimization"></div></div>
     <div class="section"><h2>Suggested test cases</h2><div id="tests"></div></div>
-    <div class="section"><h2>Static checks</h2><div id="staticChecks"></div></div>
     <div class="section"><h2>Final verdict</h2><div id="verdict"></div></div>
   </div>
 </main>
@@ -178,7 +175,7 @@
                },
     "score":  7,
     "overall":  {
-                    "assessment":  "With the loop commented out, the report runs the conversion once and prints the result again. The main remaining gap is the missing error handling around the custom function call.",
+                    "assessment":  "Re-review of v003 (no code changes since v003). The report runs the conversion once and prints the result; the main gap is missing error handling around the custom function call.",
                     "highestPriority":  "F1: CALL FUNCTION \u0027/MANAGE/UNIT_CONVERSION\u0027 (lines 16-22) has no EXCEPTIONS clause and no sy-subrc check.",
                     "qualityLevel":  "Good"
                 },
@@ -200,7 +197,7 @@
                                       "F3",
                                       "F4"
                                   ],
-                    "codeChanges":  "Commented out the lt_tab declaration and TYPES lv_value (lines 11-12), LOOP AT lt_tab (line 14) and ENDLOOP (line 25). The CALL FUNCTION and WRITE now run once, outside a loop."
+                    "codeChanges":  "No code changes since v003. Compared with v002: lt_tab declaration and TYPES lv_value (lines 11-12), LOOP AT lt_tab (line 14) and ENDLOOP (line 25) were commented out (4 lines changed). CALL FUNCTION and WRITE now run once, outside a loop."
                 },
     "findings":  [
                      {
@@ -308,13 +305,13 @@
                   "Run ATC / extended program check: no type conflict on the call (F2)."
               ],
     "verdict":  {
-                    "summary":  "Good. Removing the loop fixed both High findings from v002 (F5, F6) and the related F7 and F8. Error handling (F1) and the unit/function interface (F2) are still open, and commented-out code should be removed (F10). The source was not changed by this review."
+                    "summary":  "Good. No code changes since v003, so the result is unchanged: removing the loop fixed both High findings from v002 (F5, F6) and F7-F9. Error handling (F1) and the unit/function interface (F2) remain open, and commented-out code should be removed (F10). The source was not changed by this review."
                 },
     "staticChecks":  [
-                         "ATC not run - no results supplied"
+                         "No ADT error markers on the file at review time (2026-12-22 10:57). ATC not run - no results supplied."
                      ],
     "version":  "v003",
-    "reviewedAt":  "2026-12-22 10:29",
+    "reviewedAt":  "2026-12-22 10:57",
     "gate":  "Pass",
     "history":  [
                     {
@@ -331,12 +328,13 @@
                     },
                     {
                         "version":  "v003",
-                        "date":  "2026-12-22 10:29",
+                        "date":  "2026-12-22 10:57",
                         "score":  7,
                         "findings":  6
                     }
                 ]
 }
+
 </script>
 
 <script>
@@ -408,11 +406,9 @@ function render() {
   const confirmed = f.filter(x => x.status === "Confirmed").length;
   const potential = f.filter(x => x.status === "Potential risk").length;
   const critHigh = f.filter(x => x.severity === "Critical" || x.severity === "High").length;
-  const gate = DATA.gate || (critHigh > 0 ? "Fail" : "Pass");
   const kpis = [
     ["Quality score", (DATA.score ?? "-") + " / 10"],
     ["Version", DATA.version || "-"],
-    ["Quality gate", gate],
     ["Total findings", f.length],
     ["Confirmed", confirmed],
     ["Potential risk", potential],
@@ -470,9 +466,6 @@ function render() {
       (ch.codeChanges ? `<p>${esc(ch.codeChanges)}</p>` : "")
     : "<p class='count-note'>First review - no previous version to compare.</p>";
 
-  renderTrend();
-  $("staticChecks").innerHTML = listHtml(DATA.staticChecks);
-
   const o = DATA.overall || {};
   $("overall").innerHTML =
     (o.assessment ? `<p>${esc(o.assessment)}</p>` : "") +
@@ -486,38 +479,6 @@ function render() {
   $("tests").innerHTML = listHtml(DATA.tests);
   $("verdict").innerHTML = DATA.verdict && DATA.verdict.summary
     ? `<p><b>Quality score:</b> ${esc(DATA.score ?? "-")} / 10</p><p>${esc(DATA.verdict.summary)}</p>` : "";
-}
-
-/* ---------- score trend across versions (DATA.history, written by publish_review.ps1) ---------- */
-function renderTrend() {
-  const h = (DATA.history || [])
-    .filter(x => x && x.version)
-    .map(x => ({ version: String(x.version), date: x.date || "", score: Number(x.score) }))
-    .filter(x => isFinite(x.score));
-  if (h.length < 2) {
-    $("trend").innerHTML = h.length
-      ? "<p class='count-note'>Only one version so far. The trend appears after the next review.</p>"
-      : "<p class='count-note'>No version history (versions.json not found).</p>";
-    return;
-  }
-  const W = 640, H = 220, padL = 40, padR = 20, padT = 20, padB = 40;
-  const x = i => padL + (i * (W - padL - padR)) / (h.length - 1);
-  const y = s => padT + (10 - Math.max(0, Math.min(10, s))) * (H - padT - padB) / 10;
-  const pts = h.map((p, i) => x(i).toFixed(1) + "," + y(p.score).toFixed(1)).join(" ");
-  const grid = [0, 5, 10].map(v =>
-    `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="#1c3a26"/>` +
-    `<text x="6" y="${y(v) + 4}" fill="#7fbf96" font-size="11">${v}</text>`).join("");
-  const dots = h.map((p, i) => {
-    const cur = String(DATA.version || "") === p.version;
-    return `<circle cx="${x(i)}" cy="${y(p.score)}" r="${cur ? 7 : 5}" fill="${cur ? "#22c55e" : "#0f2a1b"}" stroke="#22c55e" stroke-width="2">` +
-      `<title>${esc(p.version)} ${esc(p.date)}: ${p.score}/10</title></circle>` +
-      `<text x="${x(i)}" y="${y(p.score) - 12}" text-anchor="middle" fill="#d8f5e3" font-size="12">${p.score}</text>` +
-      `<text x="${x(i)}" y="${H - 14}" text-anchor="middle" fill="#7fbf96" font-size="11">${esc(p.version)}</text>`;
-  }).join("");
-  $("trend").innerHTML =
-    `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Quality score per version">` +
-    `${grid}<polyline points="${pts}" fill="none" stroke="#22c55e" stroke-width="2"/>${dots}</svg>` +
-    `<p class="count-note">Quality score per review (0-10). Highlighted: current version.</p>`;
 }
 
 function applyFilters() {
@@ -541,7 +502,6 @@ function applyFilters() {
       <summary>
         <span class="badge" style="background:${sevColor(x.severity)}">${esc(x.severity)}</span>
         <span class="status">${esc(x.status)}</span>
-        ${x.lifecycle ? `<span class="status">${esc(x.lifecycle)}</span>` : ""}
         ${esc(x.id ? x.id + ": " : "")}${esc(x.title)}
         <span class="sub">${esc(x.category)} | ${esc(x.location)}</span>
       </summary>
@@ -588,13 +548,13 @@ pre{font-family:Consolas,monospace;font-size:9pt;background:#f4f4f4;border:1px s
   h += `<h1>${esc(r.name || "")} - Code Review Report</h1>`;
   h += `<p>${esc([r.source, r.date, r.objectType, DATA.version ? "Version " + DATA.version : ""].filter(Boolean).join(" | "))}</p>`;
   h += `<h2>1. Overall Assessment</h2>${o.assessment ? `<p>${esc(o.assessment)}</p>` : ""}<table>` +
-       `${row("Highest-priority confirmed issue", o.highestPriority)}${row("Quality level", o.qualityLevel)}${row("Quality gate", DATA.gate)}` +
+       `${row("Highest-priority confirmed issue", o.highestPriority)}${row("Quality level", o.qualityLevel)}` +
        `${row("Quality score", (DATA.score ?? "-") + " / 10")}</table>`;
   h += `<h2>2. Findings</h2>`;
   f.forEach(x => {
     h += `<h3>${esc(x.id)} - ${esc(x.title)}</h3><table>${row("Severity", x.severity)}${row("Category", x.category)}` +
          `${row("Status", x.status)}${row("Location", x.location)}${row("Problem", x.problem)}` +
-         `${row("Why it matters", x.why)}${row("Recommended solution", x.solution)}${row("Lifecycle", x.lifecycle)}</table>`;
+         `${row("Why it matters", x.why)}${row("Recommended solution", x.solution)}</table>`;
     const risk = riskCodeOf(x);
     if (risk) h += `<p class="risk">Code at risk</p><pre>${esc(risk)}</pre>`;
     if (fixCodeOf(x)) h += `<p class="fix">Fixed code</p><pre>${esc(fixCodeOf(x))}</pre>`;
@@ -603,7 +563,7 @@ pre{font-family:Consolas,monospace;font-size:9pt;background:#f4f4f4;border:1px s
        ((DATA.correctedCode || []).map(c => `<h3>${esc(c.title)}</h3><pre>${esc(c.code)}</pre>`).join("") || "<p>None provided.</p>");
   h += `<h2>4. Optimization Recommendations</h2>${list(DATA.optimization)}`;
   h += `<h2>5. Suggested Test Cases</h2>${list(DATA.tests)}`;
-  h += `<h2>6. Static Checks</h2>${list(DATA.staticChecks)}<h2>7. Final Verdict</h2><p><b>Quality score:</b> ${esc(DATA.score ?? "-")} / 10</p>` +
+  h += `<h2>6. Final Verdict</h2><p><b>Quality score:</b> ${esc(DATA.score ?? "-")} / 10</p>` +
        `${DATA.verdict && DATA.verdict.summary ? `<p>${esc(DATA.verdict.summary)}</p>` : ""}`;
   return h + "</body></html>";
 }
@@ -612,75 +572,6 @@ function downloadWord() {
   if (!DATA) { alert("No review data loaded."); return; }
   download(baseName() + "_review_report.doc", "\ufeff" + buildWordHtml(), "application/msword");
 }
-/* ---------- mail to developer (.eml draft with Word report attached) ---------- */
-function b64Utf8(s) {
-  const bytes = new TextEncoder().encode(s);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-function wrap76(s) { return s.replace(/.{1,76}/g, "$&\r\n"); }
-function mimeHeader(s) { return /^[\x20-\x7e]*$/.test(s) ? s : "=?UTF-8?B?" + b64Utf8(s) + "?="; }
-
-function mailToDev() {
-  if (!DATA) { alert("No review data loaded."); return; }
-  const KEY = "reviewMailTo";
-  const def = DATA.mailTo || localStorage.getItem(KEY) || "";
-  const to = prompt("Developer e-mail address (separate several with ;)", def);
-  if (to === null) return;
-  const toClean = to.split(/[;,]/).map(x => x.trim()).filter(Boolean);
-  if (toClean.some(x => !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(x))) { alert("Please enter valid e-mail address(es)."); return; }
-  try { localStorage.setItem(KEY, toClean.join("; ")); } catch (e) { /* storage may be disabled for file:// */ }
-
-  const r = DATA.report || {}, o = DATA.overall || {};
-  const name = r.name || "Code";
-  const f = (DATA.findings || []).slice().sort((a, b) => sevRank(a.severity) - sevRank(b.severity));
-  const cnt = SEV.map(s => `${s.key} ${f.filter(x => x.severity === s.key).length}`).join(", ");
-  const subject = `Code review: ${name}${DATA.version ? " " + DATA.version : ""} - score ${DATA.score ?? "-"}/10${o.qualityLevel ? " (" + o.qualityLevel + ")" : ""}`;
-  const fileName = baseName() + (DATA.version ? "_" + DATA.version : "") + "_review_report.doc";
-
-  const body = `<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">
-<p>Hello,</p>
-<p>please find attached the code review report for <b>${esc(name)}</b>${DATA.version ? " (version " + esc(DATA.version) + ")" : ""}.</p>
-<table style="border-collapse:collapse">
-<tr><td style="padding:2px 10px 2px 0"><b>Quality score</b></td><td>${esc(DATA.score ?? "-")} / 10 ${o.qualityLevel ? "(" + esc(o.qualityLevel) + ")" : ""}</td></tr>
-<tr><td style="padding:2px 10px 2px 0"><b>Findings</b></td><td>${esc(cnt)}</td></tr>
-${o.highestPriority ? `<tr><td style="padding:2px 10px 2px 0;vertical-align:top"><b>Highest priority</b></td><td>${esc(o.highestPriority)}</td></tr>` : ""}
-</table>
-<p><b>Findings to address:</b></p>
-<ul>${f.map(x => `<li><b>${esc(x.id)}</b> [${esc(x.severity)}] ${esc(x.title)}${x.location ? " - " + esc(x.location) : ""}</li>`).join("")}</ul>
-${DATA.verdict && DATA.verdict.summary ? `<p>${esc(DATA.verdict.summary)}</p>` : ""}
-<p>Details, code at risk and fixed code are in the attached report.</p>
-<p>Best regards</p>
-</body></html>`;
-
-  const boundary = "----=_review_" + Date.now().toString(36);
-  const eml = [
-    "X-Unsent: 1",
-    "To: " + toClean.join(", "),
-    "Subject: " + mimeHeader(subject),
-    "MIME-Version: 1.0",
-    `Content-Type: multipart/mixed; boundary="${boundary}"`,
-    "",
-    "--" + boundary,
-    "Content-Type: text/html; charset=utf-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    wrap76(b64Utf8(body)),
-    "--" + boundary,
-    `Content-Type: application/msword; name="${fileName}"`,
-    `Content-Disposition: attachment; filename="${fileName}"`,
-    "Content-Transfer-Encoding: base64",
-    "",
-    wrap76(b64Utf8("\ufeff" + buildWordHtml())),
-    "--" + boundary + "--",
-    ""
-  ].join("\r\n");
-
-  download(baseName() + (DATA.version ? "_" + DATA.version : "") + "_review_mail.eml", eml, "message/rfc822");
-  alert("E-mail draft downloaded.\nOpen the .eml file (Outlook): the report is attached - check and click Send.");
-}
-
 function downloadJson() {
   if (!DATA) { alert("No review data loaded."); return; }
   download(baseName() + "_review_data.json", JSON.stringify(DATA, null, 2), "application/json");
@@ -758,7 +649,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnExpand").addEventListener("click", () => setAllOpen(true));
   $("btnCollapse").addEventListener("click", () => setAllOpen(false));
   $("btnWord").addEventListener("click", downloadWord);
-  $("btnMail").addEventListener("click", mailToDev);
   $("btnJson").addEventListener("click", downloadJson);
   $("btnPrint").addEventListener("click", () => { setAllOpen(true); window.print(); });
   $("btnLive").addEventListener("click", toggleLive);
