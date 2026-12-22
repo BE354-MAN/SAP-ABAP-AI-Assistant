@@ -1,90 +1,168 @@
 {
-  "version": "v003",
-  "reviewedAt": "2026-12-21 16:45",
-  "report": { "name": "ZTEST_CODE", "source": "ztest_code.asprog", "date": "2026-12-21", "objectType": "ABAP Report" },
-  "score": 7,
-  "overall": {
-    "assessment": "With the loop commented out, the report runs the conversion once and prints the result again. The main remaining gap is the missing error handling around the custom function call.",
-    "highestPriority": "F1: CALL FUNCTION '/MANAGE/UNIT_CONVERSION' (lines 16-22) has no EXCEPTIONS clause and no sy-subrc check.",
-    "qualityLevel": "Good"
-  },
-  "changes": {
-    "resolved": ["F5", "F6", "F7", "F8"],
-    "new": ["F10"],
-    "stillOpen": ["F1", "F2", "F3", "F4", "F9"],
-    "codeChanges": "Commented out the lt_tab declaration and TYPES lv_value (lines 11-12), LOOP AT lt_tab (line 14) and ENDLOOP (line 25). The CALL FUNCTION and WRITE now run once, outside a loop."
-  },
-  "findings": [
-    {
-      "id": "F1", "title": "No error handling for the unit conversion call", "severity": "Medium", "category": "Error Handling", "status": "Confirmed",
-      "location": "Lines 16-22 (CALL FUNCTION '/MANAGE/UNIT_CONVERSION')",
-      "problem": "The call has no EXCEPTIONS clause and sy-subrc is not checked before lv_aw is written on line 24.",
-      "why": "If the function raises a classic exception, the program ends with runtime error RAISE_EXCEPTION. Otherwise an unvalidated value (initial 0.000) is printed as if it were a result.",
-      "solution": "Add EXCEPTIONS (named exceptions from the signature, plus OTHERS) and check sy-subrc before the WRITE.",
-      "riskCode": "16  CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n17    EXPORTING\n18      p_zmeng  = lv_sec\n19      p_zieme  = lv_from\n20      p_meins  = lv_to\n21    IMPORTING\n22      p_smenge = lv_aw.",
-      "fixCode": "CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n  EXPORTING\n    p_zmeng  = lv_sec\n    p_zieme  = lv_from\n    p_meins  = lv_to\n  IMPORTING\n    p_smenge = lv_aw\n  EXCEPTIONS\n    OTHERS   = 1.\nIF sy-subrc <> 0.\n  WRITE: / 'Unit conversion failed.'.\n  RETURN.\nENDIF."
-    },
-    {
-      "id": "F2", "title": "Unit keys and function interface cannot be verified", "severity": "Medium", "category": "Reliability", "status": "Potential risk",
-      "location": "Lines 9-10 (lv_from, lv_to) and lines 16-22 (function interface)",
-      "problem": "The unit keys 'S' and 'AW' are hard-coded as internal MSEHI values, and TYPE f / TYPE p LENGTH 13 DECIMALS 3 are passed without the formal parameter types being known.",
-      "why": "If 'AW' is not maintained in T006, the conversion fails. If the formal types differ, the call can end with CALL_FUNCTION_CONFLICT_TYPE. Missing context: the signature of /MANAGE/UNIT_CONVERSION (SE37) and the unit maintenance (T006/T006A).",
-      "solution": "Check the signature in SE37 and type the variables with the same DDIC types. Check the unit keys in T006 and use constants for them.",
-      "riskCode": "9         lv_from TYPE msehi VALUE 'S',\n10        lv_to   TYPE msehi VALUE 'AW'.",
-      "fixCode": "n/a"
-    },
-    {
-      "id": "F3", "title": "Float type for the input quantity", "severity": "Low", "category": "Reliability", "status": "Potential risk",
-      "location": "Line 7 (lv_sec TYPE f)",
-      "problem": "The input quantity is binary floating point (TYPE f).",
-      "why": "Values that are not whole numbers can have rounding differences when converted to the packed result. The type expected by p_zmeng is not in the supplied code.",
-      "solution": "Use a packed or DDIC quantity type that matches p_zmeng once the signature is confirmed.",
-      "riskCode": "7   DATA: lv_sec  TYPE f VALUE 3600,",
-      "fixCode": "n/a"
-    },
-    {
-      "id": "F4", "title": "Output text hard-codes the input value", "severity": "Low", "category": "Best Practices", "status": "Confirmed",
-      "location": "Line 24 (WRITE statement)",
-      "problem": "The literal '3600 seconds in AW =' does not follow lv_sec or the unit variables, and it is not a text symbol.",
-      "why": "The output is wrong as soon as the input changes, and the text cannot be translated.",
-      "solution": "Write lv_sec and the unit variables; use text symbols for fixed text.",
-      "riskCode": "24  WRITE: / '3600 seconds in AW =', lv_aw.",
-      "fixCode": "WRITE: / lv_sec EXPONENT 0 DECIMALS 0, lv_from, '=', lv_aw, lv_to."
-    },
-    {
-      "id": "F9", "title": "Empty header and no event block", "severity": "Low", "category": "Best Practices", "status": "Confirmed",
-      "location": "Line 4 (header) and lines 16-24 (processing logic)",
-      "problem": "The header comment is empty (line 4) and the processing logic is not placed under START-OF-SELECTION.",
-      "why": "The purpose of the report is not documented, and the code runs in the implicit event block, which is harder to extend.",
-      "solution": "Describe the report in the header and add START-OF-SELECTION before the CALL FUNCTION.",
-      "riskCode": "4   *&",
-      "fixCode": "START-OF-SELECTION.\n  CALL FUNCTION '/MANAGE/UNIT_CONVERSION'"
-    },
-    {
-      "id": "F10", "title": "Commented-out code left in the source", "severity": "Low", "category": "Code Quality", "status": "Confirmed",
-      "location": "Lines 11-12, 14 and 25",
-      "problem": "The old lt_tab declaration, the TYPES statement, LOOP AT and ENDLOOP are kept as comments.",
-      "why": "Dead code makes the report harder to read. Version history in the repository already keeps the old code (v002).",
-      "solution": "Delete the commented-out lines.",
-      "riskCode": "11  * Data:     lt_tab type standard TABLE OF f.\n12  *  Types:    lv_value LIKE LINE OF lt_tab.\n14  *LOOP AT lt_tab INTO DATA(lv_value).\n25  * ENDLOOP.",
-      "fixCode": "n/a"
-    }
-  ],
-  "correctedCode": [
-    { "title": "F1/F4/F9/F10: Single conversion with error handling", "code": "REPORT ztest_code.\n\nDATA: lv_sec  TYPE f VALUE 3600,\n      lv_aw   TYPE p LENGTH 13 DECIMALS 3,\n      lv_from TYPE msehi VALUE 'S',\n      lv_to   TYPE msehi VALUE 'AW'.\n\nSTART-OF-SELECTION.\n  CALL FUNCTION '/MANAGE/UNIT_CONVERSION'\n    EXPORTING\n      p_zmeng  = lv_sec\n      p_zieme  = lv_from\n      p_meins  = lv_to\n    IMPORTING\n      p_smenge = lv_aw\n    EXCEPTIONS\n      OTHERS   = 1.\n  IF sy-subrc <> 0.\n    WRITE: / 'Unit conversion failed.'.\n    RETURN.\n  ENDIF.\n  WRITE: / lv_sec EXPONENT 0 DECIMALS 0, lv_from, '=', lv_aw, lv_to." }
-  ],
-  "optimization": [
-    "Add EXCEPTIONS and a sy-subrc check to the function call (F1).",
-    "Confirm the function signature and unit keys, then align the variable types (F2, F3).",
-    "Build the output from the variables instead of a literal (F4).",
-    "Delete the commented-out code and add START-OF-SELECTION and a header description (F9, F10)."
-  ],
-  "tests": [
-    "Run as is: one line with the converted AW value for 3600 s (F1, F4).",
-    "Run with an invalid target unit (for example 'XX'): a 'Unit conversion failed' message and no dump (F1, F2).",
-    "Change lv_sec to 7200: the output text shows 7200 and the matching result (F4).",
-    "Run with a value that is not a whole number (for example 1.1): check the rounding (F3).",
-    "Run ATC / extended program check: no type conflict on the call (F2)."
-  ],
-  "verdict": { "summary": "Good. Removing the loop fixed both High findings from v002 (F5, F6) and the related F7 and F8. Error handling (F1) and the unit/function interface (F2) are still open, and commented-out code should be removed (F10). The source was not changed by this review." }
+    "report":  {
+                   "name":  "ZTEST_CODE",
+                   "source":  "ztest_code.asprog",
+                   "objectType":  "ABAP Report",
+                   "date":  "2026-12-22"
+               },
+    "score":  7,
+    "overall":  {
+                    "assessment":  "With the loop commented out, the report runs the conversion once and prints the result again. The main remaining gap is the missing error handling around the custom function call.",
+                    "highestPriority":  "F1: CALL FUNCTION \u0027/MANAGE/UNIT_CONVERSION\u0027 (lines 16-22) has no EXCEPTIONS clause and no sy-subrc check.",
+                    "qualityLevel":  "Good"
+                },
+    "changes":  {
+                    "resolved":  [
+                                     "F5",
+                                     "F6",
+                                     "F7",
+                                     "F8",
+                                     "F9"
+                                 ],
+                    "new":  [
+                                "F10",
+                                "F11"
+                            ],
+                    "stillOpen":  [
+                                      "F1",
+                                      "F2",
+                                      "F3",
+                                      "F4"
+                                  ],
+                    "codeChanges":  "Commented out the lt_tab declaration and TYPES lv_value (lines 11-12), LOOP AT lt_tab (line 14) and ENDLOOP (line 25). The CALL FUNCTION and WRITE now run once, outside a loop."
+                },
+    "findings":  [
+                     {
+                         "id":  "F1",
+                         "title":  "No error handling for the unit conversion call",
+                         "severity":  "Medium",
+                         "category":  "Error Handling",
+                         "status":  "Confirmed",
+                         "location":  "Lines 16-22 (CALL FUNCTION \u0027/MANAGE/UNIT_CONVERSION\u0027)",
+                         "problem":  "The call has no EXCEPTIONS clause and sy-subrc is not checked before lv_aw is written on line 24.",
+                         "why":  "If the function raises a classic exception, the program ends with runtime error RAISE_EXCEPTION. Otherwise an unvalidated value (initial 0.000) is printed as if it were a result.",
+                         "solution":  "Add EXCEPTIONS (named exceptions from the signature, plus OTHERS) and check sy-subrc before the WRITE.",
+                         "riskCode":  "16  CALL FUNCTION \u0027/MANAGE/UNIT_CONVERSION\u0027\n17    EXPORTING\n18      p_zmeng  = lv_sec\n19      p_zieme  = lv_from\n20      p_meins  = lv_to\n21    IMPORTING\n22      p_smenge = lv_aw.",
+                         "fixCode":  "CALL FUNCTION \u0027/MANAGE/UNIT_CONVERSION\u0027\n  EXPORTING\n    p_zmeng  = lv_sec\n    p_zieme  = lv_from\n    p_meins  = lv_to\n  IMPORTING\n    p_smenge = lv_aw\n  EXCEPTIONS\n    OTHERS   = 1.\nIF sy-subrc \u003c\u003e 0.\n  WRITE: / \u0027Unit conversion failed.\u0027.\n  RETURN.\nENDIF.",
+                         "lifecycle":  "Open"
+                     },
+                     {
+                         "id":  "F2",
+                         "title":  "Unit keys and function interface cannot be verified",
+                         "severity":  "Medium",
+                         "category":  "Reliability",
+                         "status":  "Potential risk",
+                         "location":  "Lines 9-10 (lv_from, lv_to) and lines 16-22 (function interface)",
+                         "problem":  "The unit keys \u0027S\u0027 and \u0027AW\u0027 are hard-coded as internal MSEHI values, and TYPE f / TYPE p LENGTH 13 DECIMALS 3 are passed without the formal parameter types being known.",
+                         "why":  "If \u0027AW\u0027 is not maintained in T006, the conversion fails. If the formal types differ, the call can end with CALL_FUNCTION_CONFLICT_TYPE. Missing context: the signature of /MANAGE/UNIT_CONVERSION (SE37) and the unit maintenance (T006/T006A).",
+                         "solution":  "Check the signature in SE37 and type the variables with the same DDIC types. Check the unit keys in T006 and use constants for them.",
+                         "riskCode":  "9         lv_from TYPE msehi VALUE \u0027S\u0027,\n10        lv_to   TYPE msehi VALUE \u0027AW\u0027.",
+                         "fixCode":  "n/a",
+                         "lifecycle":  "Open"
+                     },
+                     {
+                         "id":  "F3",
+                         "title":  "Float type for the input quantity",
+                         "severity":  "Low",
+                         "category":  "Reliability",
+                         "status":  "Potential risk",
+                         "location":  "Line 7 (lv_sec TYPE f)",
+                         "problem":  "The input quantity is binary floating point (TYPE f).",
+                         "why":  "Values that are not whole numbers can have rounding differences when converted to the packed result. The type expected by p_zmeng is not in the supplied code.",
+                         "solution":  "Use a packed or DDIC quantity type that matches p_zmeng once the signature is confirmed.",
+                         "riskCode":  "7   DATA: lv_sec  TYPE f VALUE 3600,",
+                         "fixCode":  "n/a",
+                         "lifecycle":  "Open"
+                     },
+                     {
+                         "id":  "F4",
+                         "title":  "Output text hard-codes the input value",
+                         "severity":  "Low",
+                         "category":  "Best Practices",
+                         "status":  "Confirmed",
+                         "location":  "Line 24 (WRITE statement)",
+                         "problem":  "The literal \u00273600 seconds in AW =\u0027 does not follow lv_sec or the unit variables, and it is not a text symbol.",
+                         "why":  "The output is wrong as soon as the input changes, and the text cannot be translated.",
+                         "solution":  "Write lv_sec and the unit variables; use text symbols for fixed text.",
+                         "riskCode":  "24  WRITE: / \u00273600 seconds in AW =\u0027, lv_aw.",
+                         "fixCode":  "WRITE: / lv_sec EXPONENT 0 DECIMALS 0, lv_from, \u0027=\u0027, lv_aw, lv_to.",
+                         "lifecycle":  "Open"
+                     },
+                     {
+                         "id":  "F11",
+                         "title":  "Empty header and no event block",
+                         "severity":  "Low",
+                         "category":  "Best Practices",
+                         "status":  "Confirmed",
+                         "location":  "Line 4 (header) and lines 16-24 (processing logic)",
+                         "problem":  "The header comment is empty (line 4) and the processing logic is not placed under START-OF-SELECTION.",
+                         "why":  "The purpose of the report is not documented, and the code runs in the implicit event block, which is harder to extend.",
+                         "solution":  "Describe the report in the header and add START-OF-SELECTION before the CALL FUNCTION.",
+                         "riskCode":  "4   *\u0026",
+                         "fixCode":  "START-OF-SELECTION.\n  CALL FUNCTION \u0027/MANAGE/UNIT_CONVERSION\u0027",
+                         "lifecycle":  "Open"
+                     },
+                     {
+                         "id":  "F10",
+                         "title":  "Commented-out code left in the source",
+                         "severity":  "Low",
+                         "category":  "Code Quality",
+                         "status":  "Confirmed",
+                         "location":  "Lines 11-12, 14 and 25",
+                         "problem":  "The old lt_tab declaration, the TYPES statement, LOOP AT and ENDLOOP are kept as comments.",
+                         "why":  "Dead code makes the report harder to read. Version history in the repository already keeps the old code (v002).",
+                         "solution":  "Delete the commented-out lines.",
+                         "riskCode":  "11  * Data:     lt_tab type standard TABLE OF f.\n12  *  Types:    lv_value LIKE LINE OF lt_tab.\n14  *LOOP AT lt_tab INTO DATA(lv_value).\n25  * ENDLOOP.",
+                         "fixCode":  "n/a",
+                         "lifecycle":  "Open"
+                     }
+                 ],
+    "correctedCode":  [
+                          {
+                              "title":  "F1/F4/F10/F11: Single conversion with error handling",
+                              "code":  "REPORT ztest_code.\n\nDATA: lv_sec  TYPE f VALUE 3600,\n      lv_aw   TYPE p LENGTH 13 DECIMALS 3,\n      lv_from TYPE msehi VALUE \u0027S\u0027,\n      lv_to   TYPE msehi VALUE \u0027AW\u0027.\n\nSTART-OF-SELECTION.\n  CALL FUNCTION \u0027/MANAGE/UNIT_CONVERSION\u0027\n    EXPORTING\n      p_zmeng  = lv_sec\n      p_zieme  = lv_from\n      p_meins  = lv_to\n    IMPORTING\n      p_smenge = lv_aw\n    EXCEPTIONS\n      OTHERS   = 1.\n  IF sy-subrc \u003c\u003e 0.\n    WRITE: / \u0027Unit conversion failed.\u0027.\n    RETURN.\n  ENDIF.\n  WRITE: / lv_sec EXPONENT 0 DECIMALS 0, lv_from, \u0027=\u0027, lv_aw, lv_to."
+                          }
+                      ],
+    "optimization":  [
+                         "Add EXCEPTIONS and a sy-subrc check to the function call (F1).",
+                         "Confirm the function signature and unit keys, then align the variable types (F2, F3).",
+                         "Build the output from the variables instead of a literal (F4).",
+                         "Delete the commented-out code and add START-OF-SELECTION and a header description (F10, F11)."
+                     ],
+    "tests":  [
+                  "Run as is: one line with the converted AW value for 3600 s (F1, F4).",
+                  "Run with an invalid target unit (for example \u0027XX\u0027): a \u0027Unit conversion failed\u0027 message and no dump (F1, F2).",
+                  "Change lv_sec to 7200: the output text shows 7200 and the matching result (F4).",
+                  "Run with a value that is not a whole number (for example 1.1): check the rounding (F3).",
+                  "Run ATC / extended program check: no type conflict on the call (F2)."
+              ],
+    "verdict":  {
+                    "summary":  "Good. Removing the loop fixed both High findings from v002 (F5, F6) and the related F7 and F8. Error handling (F1) and the unit/function interface (F2) are still open, and commented-out code should be removed (F10). The source was not changed by this review."
+                },
+    "staticChecks":  [
+                         "ATC not run - no results supplied"
+                     ],
+    "version":  "v003",
+    "reviewedAt":  "2026-12-22 10:29",
+    "gate":  "Pass",
+    "history":  [
+                    {
+                        "version":  "v001",
+                        "date":  "2026-12-21 13:18",
+                        "score":  8,
+                        "findings":  4
+                    },
+                    {
+                        "version":  "v002",
+                        "date":  "2026-12-21 16:27",
+                        "score":  5,
+                        "findings":  9
+                    },
+                    {
+                        "version":  "v003",
+                        "date":  "2026-12-22 10:29",
+                        "score":  7,
+                        "findings":  6
+                    }
+                ]
 }
