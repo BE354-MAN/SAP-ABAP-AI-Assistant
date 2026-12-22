@@ -157,10 +157,12 @@
     </div>
 
     <div class="section"><h2>Changes from previous version</h2><div id="changes"></div></div>
+    <div class="section"><h2>Score trend</h2><div id="trend"></div></div>
     <div class="section"><h2>Overall assessment</h2><div id="overall"></div></div>
     <div class="section"><h2>Corrected code</h2><div id="corrected"></div></div>
     <div class="section"><h2>Optimization recommendations</h2><div id="optimization"></div></div>
     <div class="section"><h2>Suggested test cases</h2><div id="tests"></div></div>
+    <div class="section"><h2>Static checks</h2><div id="staticChecks"></div></div>
     <div class="section"><h2>Final verdict</h2><div id="verdict"></div></div>
   </div>
 </main>
@@ -237,9 +239,11 @@ function render() {
   const confirmed = f.filter(x => x.status === "Confirmed").length;
   const potential = f.filter(x => x.status === "Potential risk").length;
   const critHigh = f.filter(x => x.severity === "Critical" || x.severity === "High").length;
+  const gate = DATA.gate || (critHigh > 0 ? "Fail" : "Pass");
   const kpis = [
     ["Quality score", (DATA.score ?? "-") + " / 10"],
     ["Version", DATA.version || "-"],
+    ["Quality gate", gate],
     ["Total findings", f.length],
     ["Confirmed", confirmed],
     ["Potential risk", potential],
@@ -297,6 +301,9 @@ function render() {
       (ch.codeChanges ? `<p>${esc(ch.codeChanges)}</p>` : "")
     : "<p class='count-note'>First review - no previous version to compare.</p>";
 
+  renderTrend();
+  $("staticChecks").innerHTML = listHtml(DATA.staticChecks);
+
   const o = DATA.overall || {};
   $("overall").innerHTML =
     (o.assessment ? `<p>${esc(o.assessment)}</p>` : "") +
@@ -310,6 +317,38 @@ function render() {
   $("tests").innerHTML = listHtml(DATA.tests);
   $("verdict").innerHTML = DATA.verdict && DATA.verdict.summary
     ? `<p><b>Quality score:</b> ${esc(DATA.score ?? "-")} / 10</p><p>${esc(DATA.verdict.summary)}</p>` : "";
+}
+
+/* ---------- score trend across versions (DATA.history, written by publish_review.ps1) ---------- */
+function renderTrend() {
+  const h = (DATA.history || [])
+    .filter(x => x && x.version)
+    .map(x => ({ version: String(x.version), date: x.date || "", score: Number(x.score) }))
+    .filter(x => isFinite(x.score));
+  if (h.length < 2) {
+    $("trend").innerHTML = h.length
+      ? "<p class='count-note'>Only one version so far. The trend appears after the next review.</p>"
+      : "<p class='count-note'>No version history (versions.json not found).</p>";
+    return;
+  }
+  const W = 640, H = 220, padL = 40, padR = 20, padT = 20, padB = 40;
+  const x = i => padL + (i * (W - padL - padR)) / (h.length - 1);
+  const y = s => padT + (10 - Math.max(0, Math.min(10, s))) * (H - padT - padB) / 10;
+  const pts = h.map((p, i) => x(i).toFixed(1) + "," + y(p.score).toFixed(1)).join(" ");
+  const grid = [0, 5, 10].map(v =>
+    `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="#1c3a26"/>` +
+    `<text x="6" y="${y(v) + 4}" fill="#7fbf96" font-size="11">${v}</text>`).join("");
+  const dots = h.map((p, i) => {
+    const cur = String(DATA.version || "") === p.version;
+    return `<circle cx="${x(i)}" cy="${y(p.score)}" r="${cur ? 7 : 5}" fill="${cur ? "#22c55e" : "#0f2a1b"}" stroke="#22c55e" stroke-width="2">` +
+      `<title>${esc(p.version)} ${esc(p.date)}: ${p.score}/10</title></circle>` +
+      `<text x="${x(i)}" y="${y(p.score) - 12}" text-anchor="middle" fill="#d8f5e3" font-size="12">${p.score}</text>` +
+      `<text x="${x(i)}" y="${H - 14}" text-anchor="middle" fill="#7fbf96" font-size="11">${esc(p.version)}</text>`;
+  }).join("");
+  $("trend").innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Quality score per version">` +
+    `${grid}<polyline points="${pts}" fill="none" stroke="#22c55e" stroke-width="2"/>${dots}</svg>` +
+    `<p class="count-note">Quality score per review (0-10). Highlighted: current version.</p>`;
 }
 
 function applyFilters() {
@@ -333,6 +372,7 @@ function applyFilters() {
       <summary>
         <span class="badge" style="background:${sevColor(x.severity)}">${esc(x.severity)}</span>
         <span class="status">${esc(x.status)}</span>
+        ${x.lifecycle ? `<span class="status">${esc(x.lifecycle)}</span>` : ""}
         ${esc(x.id ? x.id + ": " : "")}${esc(x.title)}
         <span class="sub">${esc(x.category)} | ${esc(x.location)}</span>
       </summary>
@@ -379,13 +419,13 @@ pre{font-family:Consolas,monospace;font-size:9pt;background:#f4f4f4;border:1px s
   h += `<h1>${esc(r.name || "")} - Code Review Report</h1>`;
   h += `<p>${esc([r.source, r.date, r.objectType, DATA.version ? "Version " + DATA.version : ""].filter(Boolean).join(" | "))}</p>`;
   h += `<h2>1. Overall Assessment</h2>${o.assessment ? `<p>${esc(o.assessment)}</p>` : ""}<table>` +
-       `${row("Highest-priority confirmed issue", o.highestPriority)}${row("Quality level", o.qualityLevel)}` +
+       `${row("Highest-priority confirmed issue", o.highestPriority)}${row("Quality level", o.qualityLevel)}${row("Quality gate", DATA.gate)}` +
        `${row("Quality score", (DATA.score ?? "-") + " / 10")}</table>`;
   h += `<h2>2. Findings</h2>`;
   f.forEach(x => {
     h += `<h3>${esc(x.id)} - ${esc(x.title)}</h3><table>${row("Severity", x.severity)}${row("Category", x.category)}` +
          `${row("Status", x.status)}${row("Location", x.location)}${row("Problem", x.problem)}` +
-         `${row("Why it matters", x.why)}${row("Recommended solution", x.solution)}</table>`;
+         `${row("Why it matters", x.why)}${row("Recommended solution", x.solution)}${row("Lifecycle", x.lifecycle)}</table>`;
     const risk = riskCodeOf(x);
     if (risk) h += `<p class="risk">Code at risk</p><pre>${esc(risk)}</pre>`;
     if (fixCodeOf(x)) h += `<p class="fix">Fixed code</p><pre>${esc(fixCodeOf(x))}</pre>`;
@@ -394,7 +434,7 @@ pre{font-family:Consolas,monospace;font-size:9pt;background:#f4f4f4;border:1px s
        ((DATA.correctedCode || []).map(c => `<h3>${esc(c.title)}</h3><pre>${esc(c.code)}</pre>`).join("") || "<p>None provided.</p>");
   h += `<h2>4. Optimization Recommendations</h2>${list(DATA.optimization)}`;
   h += `<h2>5. Suggested Test Cases</h2>${list(DATA.tests)}`;
-  h += `<h2>6. Final Verdict</h2><p><b>Quality score:</b> ${esc(DATA.score ?? "-")} / 10</p>` +
+  h += `<h2>6. Static Checks</h2>${list(DATA.staticChecks)}<h2>7. Final Verdict</h2><p><b>Quality score:</b> ${esc(DATA.score ?? "-")} / 10</p>` +
        `${DATA.verdict && DATA.verdict.summary ? `<p>${esc(DATA.verdict.summary)}</p>` : ""}`;
   return h + "</body></html>";
 }
